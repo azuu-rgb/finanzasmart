@@ -1,6 +1,6 @@
-# Sustituir por los usuarios reales de GitHub al crear el repositorio.
-*                       @TODO-azucena @TODO-miguel
-/apps/web/              @TODO-azucena
-/apps/api/              @TODO-miguel
-/infrastructure/        @TODO-azucena @TODO-miguel
-/docs/adr/              @TODO-azucena @TODO-miguel
+# Añadir a Miguel cuando se confirme su usuario de GitHub.
+*                       @azuu-rgb
+/apps/web/              @azuu-rgb
+/apps/api/ @azuu-rgb
+/infrastructure/        @azuu-rgb
+/docs/adr/              @azuu-rgb
