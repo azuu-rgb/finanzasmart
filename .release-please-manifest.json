@@ -1,0 +1,5 @@
+{
+  "apps/web": "0.0.0",
+  "apps/api": "0.0.0",
+  "apps/insights": "0.0.0"
+}

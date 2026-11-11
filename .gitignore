@@ -1,0 +1,22 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.tsbuildinfo
+# IaC
+.terraform/
+*.tfstate*
+.tofu/
+# Secretos: nunca en Git en claro
+*.pem
+*.key
+age.txt
