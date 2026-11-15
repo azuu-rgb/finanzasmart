@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { loadEnv } from './config/env';
+import { DatabaseModule } from './common/db/database.module';
+import { MailModule } from './common/mail/mail.module';
+import { AuthModule } from './modules/auth/auth.module';
+
+const throttle = loadEnv().throttle;
+
+@Module({
+  imports: [
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
+    DatabaseModule, MailModule, AuthModule,
+  ],
+  // Límite de peticiones por IP; los @Throttle de cada ruta endurecen registro, verificación y login.
+  providers: throttle ? [{ provide: APP_GUARD, useClass: ThrottlerGuard }] : [],
+})
+export class AppModule {}

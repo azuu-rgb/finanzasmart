@@ -1,0 +1,34 @@
+export interface Env {
+  port: number;
+  databaseUrl: string;
+  jwtSecret: string;
+  codePepper: string;
+  smtp: { host: string; port: number; from: string };
+  throttle: boolean;
+  cookieSecure: boolean;
+}
+
+/** Lee y valida la configuración desde variables de entorno (12-factor). */
+export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
+  const prod = src.NODE_ENV === 'production';
+  const req = (k: string, dev?: string): string => {
+    const v = src[k] ?? (prod ? undefined : dev);
+    if (!v) throw new Error(`Falta la variable de entorno ${k}`);
+    return v;
+  };
+  const jwtSecret = req('JWT_SECRET', 'dev-secret-solo-para-desarrollo-local-0123456789');
+  if (prod && jwtSecret.length < 32) throw new Error('JWT_SECRET debe tener al menos 32 caracteres');
+  return {
+    port: Number(src.PORT ?? 3000),
+    databaseUrl: req('DATABASE_URL', 'postgres://finanzas:finanzas@localhost:5432/finanzasmart'),
+    jwtSecret,
+    codePepper: req('CODE_PEPPER', 'dev-pepper-solo-para-desarrollo'),
+    smtp: {
+      host: src.SMTP_HOST ?? 'localhost',
+      port: Number(src.SMTP_PORT ?? 1025),
+      from: src.SMTP_FROM ?? 'FinanzasSmart <no-responder@finanzasmart.local>',
+    },
+    throttle: src.DISABLE_THROTTLE !== '1',
+    cookieSecure: prod,
+  };
+}

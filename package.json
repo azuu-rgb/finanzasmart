@@ -2,8 +2,10 @@
   "name": "finanzasmart",
   "private": true,
   "description": "FinanzasSmart: app de finanzas personales y familiares con IA, diseñada como laboratorio de Progressive Delivery",
-  "packageManager": "pnpm@10",
-  "engines": { "node": ">=24" },
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "lint": "turbo run lint",
     "test": "turbo run test",
@@ -15,5 +17,11 @@
     "@commitlint/config-conventional": "^19.0.0",
     "lefthook": "^1.0.0",
     "turbo": "^2.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "argon2",
+      "lefthook"
+    ]
   }
 }
