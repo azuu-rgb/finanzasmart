@@ -1,0 +1,26 @@
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { SoloAutenticados, SoloInvitados } from '../features/auth/components/Rutas';
+
+const LoginPage = lazy(() => import('../features/auth/pages/LoginPage'));
+const RegistroPage = lazy(() => import('../features/auth/pages/RegistroPage'));
+const VerificarPage = lazy(() => import('../features/auth/pages/VerificarPage'));
+const InicioPage = lazy(() => import('../features/auth/pages/InicioPage'));
+
+export default function App() {
+  return (
+    <Suspense fallback={<main className="pantalla"><p className="cargando" role="status">Cargando…</p></main>}>
+      <Routes>
+        <Route element={<SoloInvitados />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/registro" element={<RegistroPage />} />
+          <Route path="/verificar" element={<VerificarPage />} />
+        </Route>
+        <Route element={<SoloAutenticados />}>
+          <Route path="/inicio" element={<InicioPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/inicio" replace />} />
+      </Routes>
+    </Suspense>
+  );
+}
