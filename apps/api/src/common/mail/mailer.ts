@@ -34,3 +34,12 @@ export class SmtpMailer extends Mailer {
 function escapar(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
+
+/** Solo desarrollo (MAIL_DRIVER=console): imprime el código en la consola en lugar de enviar correo. */
+@Injectable()
+export class ConsoleMailer extends Mailer {
+  private readonly log = new Logger('CorreoDeDesarrollo');
+  async enviarCodigoVerificacion(para: string, _nombre: string, codigo: string, minutos: number) {
+    this.log.warn(`CODIGO para ${para}: ${codigo} (vence en ${minutos} min)`);
+  }
+}

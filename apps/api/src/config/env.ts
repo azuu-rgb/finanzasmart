@@ -3,6 +3,7 @@ export interface Env {
   databaseUrl: string;
   jwtSecret: string;
   codePepper: string;
+  mailDriver: 'smtp' | 'console';
   smtp: { host: string; port: number; from: string };
   throttle: boolean;
   cookieSecure: boolean;
@@ -23,6 +24,7 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
     databaseUrl: req('DATABASE_URL', 'postgres://finanzas:finanzas@localhost:5432/finanzasmart'),
     jwtSecret,
     codePepper: req('CODE_PEPPER', 'dev-pepper-solo-para-desarrollo'),
+    mailDriver: src.MAIL_DRIVER === 'console' && !prod ? 'console' : 'smtp',
     smtp: {
       host: src.SMTP_HOST ?? 'localhost',
       port: Number(src.SMTP_PORT ?? 1025),

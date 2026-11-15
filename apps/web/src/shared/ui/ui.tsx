@@ -1,0 +1,47 @@
+import { forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
+
+export function Logo() {
+  return (
+    <div className="logo">
+      <span className="logo__marca" aria-hidden="true">FS</span>
+      <span className="logo__nombre">FinanzasSmart</span>
+    </div>
+  );
+}
+
+export function Tarjeta({ children, ancho = 'normal' }: { children: ReactNode; ancho?: 'normal' | 'ancho' }) {
+  return (
+    <main className="pantalla">
+      <section className={`tarjeta ${ancho === 'ancho' ? 'tarjeta--ancha' : ''}`}>{children}</section>
+    </main>
+  );
+}
+
+export function Alerta({ tipo = 'error', children }: { tipo?: 'error' | 'info' | 'exito'; children: ReactNode }) {
+  return <div className={`alerta alerta--${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>{children}</div>;
+}
+
+interface CampoProps extends InputHTMLAttributes<HTMLInputElement> { etiqueta: string; error?: string; ayuda?: string; derecha?: ReactNode }
+export const Campo = forwardRef<HTMLInputElement, CampoProps>(function Campo({ etiqueta, error, ayuda, derecha, id, ...rest }, ref) {
+  const auto = useId();
+  const cid = id ?? auto;
+  return (
+    <div className="campo">
+      <label htmlFor={cid}>{etiqueta}</label>
+      <div className="campo__entrada">
+        <input id={cid} ref={ref} aria-invalid={!!error} aria-describedby={error ? `${cid}-e` : ayuda ? `${cid}-a` : undefined} {...rest} />
+        {derecha}
+      </div>
+      {error ? <p id={`${cid}-e`} className="campo__error" role="alert">{error}</p> : ayuda ? <p id={`${cid}-a`} className="campo__ayuda">{ayuda}</p> : null}
+    </div>
+  );
+});
+
+export function Boton({ cargando, children, variante = 'primario', ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { cargando?: boolean; variante?: 'primario' | 'secundario' | 'texto' }) {
+  return (
+    <button className={`boton boton--${variante}`} disabled={cargando || rest.disabled} {...rest}>
+      {cargando ? <span className="spinner" aria-hidden="true" /> : null}
+      {children}
+    </button>
+  );
+}
