@@ -26,7 +26,7 @@ export default function InicioPage() {
     <div className="app">
       <header className="barra">
         <Logo />
-        <div className="acciones"><Link to="/presupuestos" className="enlace">Presupuestos</Link><Link to="/perfil" className="enlace">Mi perfil</Link><Boton variante="secundario" onClick={async () => { await salir(); nav('/login', { replace: true }); }}>Cerrar sesión</Boton></div>
+        <div className="acciones"><Link to="/presupuestos" className="enlace">Presupuestos</Link><Link to="/metas" className="enlace">Metas</Link><Link to="/familia" className="enlace">Familia</Link><Link to="/perfil" className="enlace">Mi perfil</Link><Boton variante="secundario" onClick={async () => { await salir(); nav('/login', { replace: true }); }}>Cerrar sesión</Boton></div>
       </header>
       <main className="contenido">
         <h1>{st.bienvenida ? `¡Bienvenida, ${usuario.nombres}!` : `Hola, ${usuario.nombres}`}</h1>

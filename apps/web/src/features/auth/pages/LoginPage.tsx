@@ -6,12 +6,16 @@ import { ApiError } from '../../../shared/http/client';
 import { Alerta, Boton, Campo, Logo, Tarjeta } from '../../../shared/ui/ui';
 import { iniciarSesion } from '../api';
 import { useAuth } from '../AuthContext';
+import { rutaDeRetorno } from '../returnTo';
 import { LoginForm, loginSchema } from '../validacion';
 
 export default function LoginPage() {
   const { entrar } = useAuth();
   const nav = useNavigate();
-  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso;
+  const location = useLocation();
+  const aviso = (location.state as { aviso?: string } | null)?.aviso;
+  const volver = rutaDeRetorno(new URLSearchParams(location.search).get('volver'));
+  const volverQuery = volver !== '/inicio' ? `?volver=${encodeURIComponent(volver)}` : '';
   const [error, setError] = useState<string | null>(null);
   const [verPass, setVerPass] = useState(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
@@ -21,9 +25,11 @@ export default function LoginPage() {
     try {
       const s = await iniciarSesion(d.correo, d.password);
       await entrar(s.accessToken);
-      nav('/inicio', { replace: true });
+      nav(volver, { replace: true });
     } catch (e) {
-      if (e instanceof ApiError && e.codigo === 'CORREO_NO_VERIFICADO') { nav('/verificar', { state: { correo: d.correo.trim().toLowerCase(), pendiente: true } }); return; }
+      if (e instanceof ApiError && e.codigo === 'CORREO_NO_VERIFICADO') {
+        nav(`/verificar${volverQuery}`, { state: { correo: d.correo.trim().toLowerCase(), pendiente: true } }); return;
+      }
       if (e instanceof ApiError && e.codigo === 'CUENTA_BLOQUEADA') {
         const hasta = e.extra.bloqueadoHasta ? new Date(e.extra.bloqueadoHasta).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : null;
         setError(`Cuenta bloqueada temporalmente por demasiados intentos${hasta ? `. Podrás reintentar a las ${hasta}` : ''}.`);
@@ -49,7 +55,7 @@ export default function LoginPage() {
       </form>
       <p className="enlace-centro"><button type="button" className="enlace" onClick={() => setError('La recuperación de contraseña estará disponible próximamente.')}>¿Olvidaste tu contraseña?</button></p>
       <hr className="separador" />
-      <p className="enlace-centro">¿Aún no tienes cuenta? <Link to="/registro">Crear cuenta</Link></p>
+      <p className="enlace-centro">¿Aún no tienes cuenta? <Link to={`/registro${volverQuery}`}>Crear cuenta</Link></p>
     </Tarjeta>
   );
 }

@@ -10,8 +10,18 @@ import { Mailer } from '../../src/common/mail/mailer';
 
 export class MailerFalso extends Mailer {
   enviados: { para: string; nombre: string; codigo: string }[] = [];
+  invitaciones: { para: string; familia: string; rol: string; enlace: string }[] = [];
+  fallarInvitaciones = false;
   async enviarCodigoVerificacion(para: string, nombre: string, codigo: string) { this.enviados.push({ para, nombre, codigo }); }
   ultimoCodigo(para: string) { return [...this.enviados].reverse().find((e) => e.para === para)?.codigo as string; }
+  async enviarInvitacion(
+    para: string,
+    d: { invitador: string; familia: string; rol: string; enlace: string; dias: number },
+  ) {
+    if (this.fallarInvitaciones) throw new Error('Fallo simulado de correo');
+    this.invitaciones.push({ para, familia: d.familia, rol: d.rol, enlace: d.enlace });
+  }
+  ultimaInvitacion(para: string) { return [...this.invitaciones].reverse().find((e) => e.para === para); }
 }
 
 export interface Ctx { app: INestApplication; http: ReturnType<typeof request>; pool: Pool; mail: MailerFalso }

@@ -33,7 +33,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
+      # La API está detrás de Nginx; el valor predeterminado de la app sigue siendo 0 en dev/pruebas.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       DATABASE_URL: postgres://${POSTGRES_USER:-finanzas}:${POSTGRES_PASSWORD:-finanzas}@postgres:5432/${POSTGRES_DB:-finanzasmart}
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:8080}
       # Solo para desarrollo local. Cámbialos (mín. 32 caracteres) si expones el servicio fuera de tu equipo.
       JWT_SECRET: ${JWT_SECRET:-dev-local-jwt-secret-cambialo-0123456789abcdef}
       CODE_PEPPER: ${CODE_PEPPER:-dev-local-pepper-cambialo}

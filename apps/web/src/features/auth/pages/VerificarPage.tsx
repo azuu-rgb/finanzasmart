@@ -5,13 +5,17 @@ import { Alerta, Boton, Campo, Logo, Tarjeta } from '../../../shared/ui/ui';
 import { reenviarCodigo, verificar } from '../api';
 import { useAuth } from '../AuthContext';
 import { codigoSchema } from '../validacion';
+import { rutaDeRetorno } from '../returnTo';
 
 const ESPERA = 60;
 
 export default function VerificarPage() {
   const { entrar } = useAuth();
   const nav = useNavigate();
-  const st = (useLocation().state ?? {}) as { correo?: string; pendiente?: boolean };
+  const location = useLocation();
+  const st = (location.state ?? {}) as { correo?: string; pendiente?: boolean };
+  const volver = rutaDeRetorno(new URLSearchParams(location.search).get('volver'));
+  const volverQuery = volver !== '/inicio' ? `?volver=${encodeURIComponent(volver)}` : '';
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(st.pendiente ? 'Tu cuenta aún no está verificada. Escribe el código que te enviamos o pide uno nuevo.' : null);
@@ -26,7 +30,7 @@ export default function VerificarPage() {
     return () => clearTimeout(t);
   }, [espera]);
 
-  if (!st.correo) return <Navigate to="/registro" replace />;
+  if (!st.correo) return <Navigate to={`/registro${volverQuery}`} replace />;
   const correo = st.correo;
 
   const enviar = async (e: React.FormEvent) => {
@@ -38,7 +42,7 @@ export default function VerificarPage() {
     try {
       const s = await verificar(correo, v.data);
       await entrar(s.accessToken, s.contexto);
-      nav('/inicio', { replace: true, state: { bienvenida: true, avisoFamilia: s.avisoFamilia } });
+      nav(volver, { replace: true, state: volver === '/inicio' ? { bienvenida: true, avisoFamilia: s.avisoFamilia } : undefined });
     } catch (err) {
       if (err instanceof ApiError && err.codigo === 'CODIGO_INVALIDO' && typeof err.extra.intentosRestantes === 'number')
         setError(`El código no es correcto. Te quedan ${err.extra.intentosRestantes} intento${err.extra.intentosRestantes === 1 ? '' : 's'}.`);
@@ -69,7 +73,7 @@ export default function VerificarPage() {
           : <button type="button" className="enlace" onClick={reenviar}>Reenviar código</button>}
       </p>
       <hr className="separador" />
-      <p className="enlace-centro"><Link to="/registro">Cambiar mis datos</Link> · <Link to="/login">Iniciar sesión</Link></p>
+      <p className="enlace-centro"><Link to={`/registro${volverQuery}`}>Cambiar mis datos</Link> · <Link to={`/login${volverQuery}`}>Iniciar sesión</Link></p>
     </Tarjeta>
   );
 }

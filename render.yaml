@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: finanzasmart
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free
+    region: ohio
+    branch: azu/dev
+    autoDeploy: true
+    healthCheckPath: /api/readyz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_WEB
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_PATH
+        value: /api/auth
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MAIL_DRIVER
+        value: brevo
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CODE_PEPPER
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: MAIL_FROM_NAME
+        sync: false
+      - key: WEB_BASE_URL
+        sync: false

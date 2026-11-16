@@ -41,3 +41,30 @@ Decisiones: el access token (JWT, 15 min) viaja en el cuerpo y vive en memoria d
 | `PATCH /presupuestos/:id` | Actualiza el límite, umbral o estado de un presupuesto |
 
 El dueño administra su espacio personal. En espacios familiares solo pueden crear o modificar presupuestos los miembros cuyo rol tenga `PRESUPUESTO_GESTIONAR`. La migración `0004` y la creación de espacios siembran las categorías predeterminadas de gasto e ingreso; los cambios de presupuestos se auditan mediante el trigger de base de datos.
+
+## Módulo `metas` (HU P1-05)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /metas?espacioId=<uuid>` | Lista metas no eliminadas con aportaciones y progreso |
+| `GET /metas/:id` | Consulta una meta con progreso y aportes no anulados |
+| `POST /metas` | Crea una meta de ahorro con fecha límite futura |
+| `PATCH /metas/:id` | Actualiza una meta activa o pausada; metas canceladas o logradas son de solo lectura |
+| `POST /metas/:id/aportes` | Registra un aporte a una meta activa; al alcanzar o superar el objetivo, la marca como lograda |
+
+Todos los miembros activos del espacio pueden consultar sus metas. En espacios familiares pueden crearlas y editarlas los roles con `META_GESTIONAR` (ADMIN y EDITOR); el dueño siempre puede gestionar su espacio personal. La auditoría se registra mediante el trigger de base de datos.
+
+Para registrar un aporte, `POST /metas/:id/aportes` recibe `{ "monto": 2500, "fechaAporte": "2026-11-16", "nota": "Ahorro" }`; `fechaAporte` y `nota` son opcionales, y la fecha por defecto corresponde al día actual en `America/Mexico_City`. El aporte no crea ni enlaza un movimiento. `GET /metas/:id` incluye los aportes no anulados y el progreso actualizado. En ambos endpoints se aplican los permisos de lectura y gestión del espacio.
+
+## Módulo `familias` (HU P1-07)
+
+| Endpoint | Descripción |
+|---|---|
+| `POST /familias` | Crea una familia, agrega al usuario como ADMIN y crea su espacio financiero familiar |
+| `GET /familias/:id` | Consulta familia y miembros activos; solo los roles con `FAMILIA_INVITAR` ven invitaciones pendientes |
+| `POST /familias/:id/invitaciones` | Envía una invitación a un correo con rol EDITOR o LECTOR (10 solicitudes por minuto) |
+| `POST /familias/:id/invitaciones/:invitacionId/cancelar` | Cancela una invitación pendiente |
+| `GET /invitaciones/:token` | Consulta públicamente la familia, rol, estado, vencimiento y correo enmascarado (20 solicitudes por minuto) |
+| `POST /invitaciones/:token/aceptar` | Acepta una invitación vigente para la cuenta asociada al correo invitado |
+
+Crear familia e invitar requieren ser miembro activo con permiso `FAMILIA_INVITAR`; aceptar requiere iniciar sesión con el correo invitado. La invitación vence en siete días y la base almacena únicamente el hash SHA-256 del token. Los enlaces usan `WEB_BASE_URL` (por defecto `http://localhost:8080`). Si falla el envío del correo, la invitación se conserva y la respuesta incluye `correoEnviado: false`.

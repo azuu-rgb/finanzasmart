@@ -3,10 +3,18 @@ export interface Env {
   databaseUrl: string;
   jwtSecret: string;
   codePepper: string;
-  mailDriver: 'smtp' | 'console';
+  webBaseUrl: string;
+  mailDriver: 'smtp' | 'console' | 'brevo';
   smtp: { host: string; port: number; from: string; user?: string; pass?: string };
   throttle: boolean;
   cookieSecure: boolean;
+  cookiePath: string;
+  trustProxy: number;
+  serveWeb: boolean;
+  webDistPath?: string;
+  brevoApiKey?: string;
+  mailFromEmail: string;
+  mailFromName: string;
 }
 
 /** Lee y valida la configuración desde variables de entorno (12-factor). */
@@ -19,12 +27,24 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
   };
   const jwtSecret = req('JWT_SECRET', 'dev-secret-solo-para-desarrollo-local-0123456789');
   if (prod && jwtSecret.length < 32) throw new Error('JWT_SECRET debe tener al menos 32 caracteres');
+  const configuredMailDriver = src.MAIL_DRIVER;
+  if (configuredMailDriver && !['smtp', 'console', 'brevo'].includes(configuredMailDriver))
+    throw new Error('MAIL_DRIVER debe ser smtp, console o brevo');
+  const mailDriver = configuredMailDriver === 'console' || configuredMailDriver === 'brevo'
+    ? configuredMailDriver
+    : 'smtp';
+  if (prod && mailDriver === 'console') throw new Error('MAIL_DRIVER=console no está permitido en producción');
+  const brevoApiKey = src.BREVO_API_KEY || undefined;
+  if (mailDriver === 'brevo' && !brevoApiKey) throw new Error('Falta la variable de entorno BREVO_API_KEY');
+  const trustProxy = Number(src.TRUST_PROXY ?? 0);
+  if (!Number.isInteger(trustProxy) || trustProxy < 0) throw new Error('TRUST_PROXY debe ser un entero no negativo');
   return {
     port: Number(src.PORT ?? 3000),
     databaseUrl: req('DATABASE_URL', 'postgres://finanzas:finanzas@localhost:5432/finanzasmart'),
     jwtSecret,
     codePepper: req('CODE_PEPPER', 'dev-pepper-solo-para-desarrollo'),
-    mailDriver: src.MAIL_DRIVER === 'console' && !prod ? 'console' : 'smtp',
+    webBaseUrl: (src.WEB_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, ''),
+    mailDriver,
     smtp: {
       host: src.SMTP_HOST ?? 'localhost',
       port: Number(src.SMTP_PORT ?? 1025),
@@ -36,5 +56,12 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
     throttle: src.DISABLE_THROTTLE !== '1',
     // En local con HTTP (Docker Compose en localhost) se desactiva con COOKIE_SECURE=false.
     cookieSecure: src.COOKIE_SECURE ? src.COOKIE_SECURE === 'true' : prod,
+    cookiePath: src.COOKIE_PATH || '/auth',
+    trustProxy,
+    serveWeb: src.SERVE_WEB === '1',
+    webDistPath: src.WEB_DIST_PATH || undefined,
+    brevoApiKey,
+    mailFromEmail: src.MAIL_FROM_EMAIL || 'no-responder@finanzasmart.local',
+    mailFromName: src.MAIL_FROM_NAME || 'FinanzasSmart',
   };
 }
