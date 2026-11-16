@@ -5,6 +5,7 @@ import { loadEnv } from './config/env';
 import { DatabaseModule } from './common/db/database.module';
 import { MailModule } from './common/mail/mail.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { HealthController } from './platform/health/health.controller';
 
 const throttle = loadEnv().throttle;
 
@@ -13,6 +14,7 @@ const throttle = loadEnv().throttle;
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     DatabaseModule, MailModule, AuthModule,
   ],
+  controllers: [HealthController],
   // Límite de peticiones por IP; los @Throttle de cada ruta endurecen registro, verificación y login.
   providers: throttle ? [{ provide: APP_GUARD, useClass: ThrottlerGuard }] : [],
 })

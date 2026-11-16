@@ -1,0 +1,65 @@
+# FinanzasSmart · entorno local con contenedores (sin Kubernetes).
+#   docker compose up -d --build     # construye y levanta todo
+#   http://localhost:8080            # aplicación
+#   http://localhost:8025            # Mailpit: bandeja donde llegan los códigos de verificación
+# Los datos de PostgreSQL viven en el volumen "finanzasmart_pgdata" y sobreviven a `docker compose down`.
+name: finanzasmart
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finanzas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finanzas}
+      POSTGRES_DB: ${POSTGRES_DB:-finanzasmart}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"   # solo tu computadora; para conectar con DBeaver/TablePlus/psql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-finanzas}:${POSTGRES_PASSWORD:-finanzas}@postgres:5432/${POSTGRES_DB:-finanzasmart}
+      # Solo para desarrollo local. Cámbialos (mín. 32 caracteres) si expones el servicio fuera de tu equipo.
+      JWT_SECRET: ${JWT_SECRET:-dev-local-jwt-secret-cambialo-0123456789abcdef}
+      CODE_PEPPER: ${CODE_PEPPER:-dev-local-pepper-cambialo}
+      COOKIE_SECURE: "false"      # en producción con HTTPS debe ser true
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      APP_VERSION: ${APP_VERSION:-local}
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "8080:8080"
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  pgdata:
+    name: finanzasmart_pgdata

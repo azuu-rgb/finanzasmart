@@ -64,5 +64,9 @@
     "setupFiles": [
       "<rootDir>/test/env.ts"
     ]
-  }
+  },
+  "files": [
+    "dist",
+    "db"
+  ]
 }

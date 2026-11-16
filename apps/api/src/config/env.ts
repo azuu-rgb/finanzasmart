@@ -31,6 +31,7 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
       from: src.SMTP_FROM ?? 'FinanzasSmart <no-responder@finanzasmart.local>',
     },
     throttle: src.DISABLE_THROTTLE !== '1',
-    cookieSecure: prod,
+    // En local con HTTP (Docker Compose en localhost) se desactiva con COOKIE_SECURE=false.
+    cookieSecure: src.COOKIE_SECURE ? src.COOKIE_SECURE === 'true' : prod,
   };
 }
