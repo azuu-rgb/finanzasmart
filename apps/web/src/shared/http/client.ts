@@ -40,7 +40,8 @@ export async function api<T>(ruta: string, init: RequestInit & { json?: unknown 
   let r: Response;
   try { r = await crudo(ruta, init); }
   catch { throw new ApiError(0, 'SIN_CONEXION', 'No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo'); }
-  if (r.status === 401 && reintentar && accessToken && !ruta.startsWith('/auth/')) {
+  // Solo un token vencido se renueva; un 401 de negocio (p. ej. contraseña actual incorrecta) se muestra tal cual.
+  if (r.status === 401 && reintentar && accessToken && !ruta.startsWith('/auth/') && (await r.clone().json().catch(() => ({}))).codigo === 'NO_AUTENTICADO') {
     try {
       const s = await renovarSesion();
       setAccessToken(s.accessToken);

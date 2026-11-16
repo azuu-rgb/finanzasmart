@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alerta, Boton, Logo } from '../../../shared/ui/ui';
 import { useAuth } from '../AuthContext';
 
@@ -24,7 +24,10 @@ export default function InicioPage() {
 
   return (
     <div className="app">
-      <header className="barra"><Logo /><Boton variante="secundario" onClick={async () => { await salir(); nav('/login', { replace: true }); }}>Cerrar sesión</Boton></header>
+      <header className="barra">
+        <Logo />
+        <div className="acciones"><Link to="/perfil" className="enlace">Mi perfil</Link><Boton variante="secundario" onClick={async () => { await salir(); nav('/login', { replace: true }); }}>Cerrar sesión</Boton></div>
+      </header>
       <main className="contenido">
         <h1>{st.bienvenida ? `¡Bienvenida, ${usuario.nombres}!` : `Hola, ${usuario.nombres}`}</h1>
         {st.bienvenida ? <Alerta tipo="exito">Tu cuenta quedó verificada. A partir de ahora entras solo con tu correo y contraseña.</Alerta> : null}

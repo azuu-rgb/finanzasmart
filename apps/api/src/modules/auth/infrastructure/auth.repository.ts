@@ -122,7 +122,7 @@ export class AuthRepository {
     await db.query(`UPDATE usuario SET intentos_fallidos=0, bloqueado_hasta=NULL, ultimo_acceso_en=now() WHERE id=$1`, [id]);
   }
 
-  async auditar(db: Pick<Db, 'query'>, usuarioId: string | null, accion: 'LOGIN' | 'LOGIN_FALLIDO' | 'LOGOUT', ip: string | null, datos?: unknown) {
+  async auditar(db: Pick<Db, 'query'>, usuarioId: string | null, accion: 'LOGIN' | 'LOGIN_FALLIDO' | 'LOGOUT' | 'ACTUALIZAR' | 'CAMBIO_PASSWORD', ip: string | null, datos?: unknown) {
     await db.query(
       `INSERT INTO auditoria (usuario_id, entidad, entidad_id, accion, datos_despues, ip) VALUES ($1,'usuario',$1,$2,$3,$4)`,
       [usuarioId, accion, datos ? JSON.stringify(datos) : null, ip]);
@@ -137,16 +137,16 @@ export class AuthRepository {
 
   async sesionPorHash(hash: string) {
     const r = await this.db.pool.query(
-      `SELECT s.id, s.usuario_id, s.expira_en, s.revocada_en, u.estado FROM sesion s JOIN usuario u ON u.id = s.usuario_id WHERE s.token_hash=$1`, [hash]);
-    return r.rows[0] as { id: string; usuario_id: string; expira_en: Date; revocada_en: Date | null; estado: string } | undefined;
+      `SELECT s.id, s.usuario_id, s.expira_en, s.revocada_en, s.motivo_revocacion, u.estado FROM sesion s JOIN usuario u ON u.id = s.usuario_id WHERE s.token_hash=$1`, [hash]);
+    return r.rows[0] as { id: string; usuario_id: string; expira_en: Date; revocada_en: Date | null; motivo_revocacion: string | null; estado: string } | undefined;
   }
 
-  async revocarSesion(db: Pick<Db, 'query'>, id: string) {
-    await db.query(`UPDATE sesion SET revocada_en = now() WHERE id=$1 AND revocada_en IS NULL`, [id]);
+  async revocarSesion(db: Pick<Db, 'query'>, id: string, motivo: 'ROTADA' | 'LOGOUT') {
+    await db.query(`UPDATE sesion SET revocada_en = now(), motivo_revocacion = $2 WHERE id=$1 AND revocada_en IS NULL`, [id, motivo]);
   }
 
   async revocarSesionesDeUsuario(usuarioId: string) {
-    await this.db.pool.query(`UPDATE sesion SET revocada_en = now() WHERE usuario_id=$1 AND revocada_en IS NULL`, [usuarioId]);
+    await this.db.pool.query(`UPDATE sesion SET revocada_en = now(), motivo_revocacion = 'ROTADA' WHERE usuario_id=$1 AND revocada_en IS NULL`, [usuarioId]);
   }
 
   async contexto(usuarioId: string) {
