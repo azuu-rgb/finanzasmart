@@ -30,3 +30,14 @@ pnpm --filter @finanzasmart/api test
 | `GET /auth/yo` | Usuario, espacios y, si es ADMIN, el código de familia (requiere `Authorization: Bearer`) |
 
 Decisiones: el access token (JWT, 15 min) viaja en el cuerpo y vive en memoria del cliente; el refresh token solo en cookie `httpOnly`/`SameSite=Strict`. Los códigos se guardan como HMAC con pimienta del servidor (`CODE_PEPPER`), nunca en claro. Migración `0002` agrega `intentos`/`datos` a `token_seguridad` y el código de unión a `familia`.
+
+## Módulo `presupuestos` (HU P1-03)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /categorias?espacioId=<uuid>&tipo=GASTO\|INGRESO` | Consulta categorías activas de un espacio accesible |
+| `GET /presupuestos?espacioId=<uuid>&periodo=YYYY-MM` | Lista presupuestos del mes (por defecto, el actual) con consumo |
+| `POST /presupuestos` | Crea un presupuesto mensual para una categoría de gasto |
+| `PATCH /presupuestos/:id` | Actualiza el límite, umbral o estado de un presupuesto |
+
+El dueño administra su espacio personal. En espacios familiares solo pueden crear o modificar presupuestos los miembros cuyo rol tenga `PRESUPUESTO_GESTIONAR`. La migración `0004` y la creación de espacios siembran las categorías predeterminadas de gasto e ingreso; los cambios de presupuestos se auditan mediante el trigger de base de datos.

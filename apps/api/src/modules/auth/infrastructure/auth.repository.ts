@@ -80,7 +80,28 @@ export class AuthRepository {
     const e = await db.query(`INSERT INTO espacio_financiero (tipo, usuario_id) VALUES ('PERSONAL',$1) RETURNING id`, [usuarioId]);
     const id = e.rows[0].id as string;
     await db.query(`INSERT INTO cuenta_financiera (espacio_id, nombre, tipo, moneda_codigo) VALUES ($1,'Efectivo','EFECTIVO','MXN')`, [id]);
+    await this.sembrarCategorias(db, id);
     return id;
+  }
+
+  async sembrarCategorias(db: Db, espacioId: string) {
+    await db.query(
+      `INSERT INTO categoria (espacio_id, nombre, tipo, es_predeterminada)
+       VALUES
+         ($1, 'Alimentación', 'GASTO', true),
+         ($1, 'Transporte', 'GASTO', true),
+         ($1, 'Vivienda', 'GASTO', true),
+         ($1, 'Servicios', 'GASTO', true),
+         ($1, 'Salud', 'GASTO', true),
+         ($1, 'Educación', 'GASTO', true),
+         ($1, 'Entretenimiento', 'GASTO', true),
+         ($1, 'Ropa', 'GASTO', true),
+         ($1, 'Otros gastos', 'GASTO', true),
+         ($1, 'Salario', 'INGRESO', true),
+         ($1, 'Otros ingresos', 'INGRESO', true)
+       ON CONFLICT DO NOTHING`,
+      [espacioId],
+    );
   }
 
   async crearFamilia(db: Db, usuarioId: string, nombre: string, codigo: string, dias: number): Promise<{ familiaId: string; espacioId: string }> {
@@ -91,6 +112,7 @@ export class AuthRepository {
     await db.query(`INSERT INTO miembro_familia (familia_id, usuario_id, rol_codigo) VALUES ($1,$2,'ADMIN')`, [familiaId, usuarioId]);
     const e = await db.query(`INSERT INTO espacio_financiero (tipo, familia_id) VALUES ('FAMILIAR',$1) RETURNING id`, [familiaId]);
     await db.query(`INSERT INTO cuenta_financiera (espacio_id, nombre, tipo, moneda_codigo) VALUES ($1,'Efectivo familiar','EFECTIVO','MXN')`, [e.rows[0].id]);
+    await this.sembrarCategorias(db, e.rows[0].id as string);
     return { familiaId, espacioId: e.rows[0].id };
   }
 
