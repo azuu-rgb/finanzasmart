@@ -172,3 +172,7 @@ Roadmap completo con ejercicios por fase: [`docs/roadmap.md`](docs/roadmap.md).
 
 ---
 *Uso académico y de aprendizaje. Confidencial — uso exclusivo para evaluación académica y de proyecto.*
+
+
+## Ejecutar en local con Docker
+Ver [docs/engineering/ejecutar-con-docker.md](docs/engineering/ejecutar-con-docker.md): `docker compose up -d --build` levanta PostgreSQL (volumen persistente), API y web.

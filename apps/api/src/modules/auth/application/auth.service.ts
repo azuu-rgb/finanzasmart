@@ -160,15 +160,17 @@ export class AuthService {
     if (!refreshToken) throw invalida();
     const s = await this.repo.sesionPorHash(sha256(refreshToken));
     if (!s) throw invalida();
-    if (s.revocada_en) { // reutilización de un token ya rotado: se asume robo y se cierran todas las sesiones
-      await this.repo.revocarSesionesDeUsuario(s.usuario_id);
+    if (s.revocada_en) {
+      // Reutilizar un token ya rotado se toma como robo: se cierran todas las sesiones.
+      // Una sesión cerrada por logout o por cambio de contraseña solo se rechaza (no arrastra a las demás).
+      if (s.motivo_revocacion === null || s.motivo_revocacion === 'ROTADA') await this.repo.revocarSesionesDeUsuario(s.usuario_id);
       throw invalida();
     }
     if (s.expira_en <= new Date() || s.estado !== 'ACTIVO') throw invalida();
     const u = await this.repo.buscarPorId(s.usuario_id);
     if (!u) throw invalida();
     return this.db.tx(async (db) => {
-      await this.repo.revocarSesion(db, s.id);
+      await this.repo.revocarSesion(db, s.id, 'ROTADA');
       return this.emitirSesion(db, u, meta);
     });
   }
@@ -177,7 +179,7 @@ export class AuthService {
     if (!refreshToken) return;
     const s = await this.repo.sesionPorHash(sha256(refreshToken));
     if (!s) return;
-    await this.repo.revocarSesion(this.db.pool, s.id);
+    await this.repo.revocarSesion(this.db.pool, s.id, 'LOGOUT');
     await this.repo.auditar(this.db.pool, s.usuario_id, 'LOGOUT', meta.ip);
   }
 
@@ -188,8 +190,9 @@ export class AuthService {
   // ───────────────────────── Internos ─────────────────────────
   private async emitirSesion(db: Parameters<AuthRepository['crearSesion']>[0], u: UsuarioRow, meta: Meta): Promise<SesionEmitida> {
     const refreshToken = randomBytes(48).toString('base64url');
-    await this.repo.crearSesion(db, u.id, sha256(refreshToken), REFRESH_TTL_DIAS, meta.dispositivo, meta.ip);
-    const accessToken = await this.jwt.signAsync({ sub: u.id }, { expiresIn: ACCESS_TTL_SEG });
+    const sid = await this.repo.crearSesion(db, u.id, sha256(refreshToken), REFRESH_TTL_DIAS, meta.dispositivo, meta.ip);
+    // sid = sesión a la que pertenece este token; permite cerrar "las otras sesiones" sin cerrar la actual.
+    const accessToken = await this.jwt.signAsync({ sub: u.id, sid }, { expiresIn: ACCESS_TTL_SEG });
     return { accessToken, expiresIn: ACCESS_TTL_SEG, refreshToken, usuario: { id: u.id, correo: u.correo, nombres: u.nombres, apellidos: u.apellidos } };
   }
 

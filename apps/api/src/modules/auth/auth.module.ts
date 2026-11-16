@@ -12,6 +12,6 @@ import { JwtAuthGuard } from './presentation/jwt-auth.guard';
   imports: [JwtModule.registerAsync({ inject: [ENV], useFactory: (env: Env) => ({ secret: env.jwtSecret, signOptions: { algorithm: 'HS256' } }) })],
   controllers: [AuthController],
   providers: [AuthService, AuthRepository, PasswordHasher, JwtAuthGuard],
-  exports: [JwtAuthGuard, JwtModule],
+  exports: [JwtAuthGuard, JwtModule, AuthRepository, PasswordHasher],
 })
 export class AuthModule {}

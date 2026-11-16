@@ -80,7 +80,28 @@ export class AuthRepository {
     const e = await db.query(`INSERT INTO espacio_financiero (tipo, usuario_id) VALUES ('PERSONAL',$1) RETURNING id`, [usuarioId]);
     const id = e.rows[0].id as string;
     await db.query(`INSERT INTO cuenta_financiera (espacio_id, nombre, tipo, moneda_codigo) VALUES ($1,'Efectivo','EFECTIVO','MXN')`, [id]);
+    await this.sembrarCategorias(db, id);
     return id;
+  }
+
+  async sembrarCategorias(db: Db, espacioId: string) {
+    await db.query(
+      `INSERT INTO categoria (espacio_id, nombre, tipo, es_predeterminada)
+       VALUES
+         ($1, 'Alimentación', 'GASTO', true),
+         ($1, 'Transporte', 'GASTO', true),
+         ($1, 'Vivienda', 'GASTO', true),
+         ($1, 'Servicios', 'GASTO', true),
+         ($1, 'Salud', 'GASTO', true),
+         ($1, 'Educación', 'GASTO', true),
+         ($1, 'Entretenimiento', 'GASTO', true),
+         ($1, 'Ropa', 'GASTO', true),
+         ($1, 'Otros gastos', 'GASTO', true),
+         ($1, 'Salario', 'INGRESO', true),
+         ($1, 'Otros ingresos', 'INGRESO', true)
+       ON CONFLICT DO NOTHING`,
+      [espacioId],
+    );
   }
 
   async crearFamilia(db: Db, usuarioId: string, nombre: string, codigo: string, dias: number): Promise<{ familiaId: string; espacioId: string }> {
@@ -91,6 +112,7 @@ export class AuthRepository {
     await db.query(`INSERT INTO miembro_familia (familia_id, usuario_id, rol_codigo) VALUES ($1,$2,'ADMIN')`, [familiaId, usuarioId]);
     const e = await db.query(`INSERT INTO espacio_financiero (tipo, familia_id) VALUES ('FAMILIAR',$1) RETURNING id`, [familiaId]);
     await db.query(`INSERT INTO cuenta_financiera (espacio_id, nombre, tipo, moneda_codigo) VALUES ($1,'Efectivo familiar','EFECTIVO','MXN')`, [e.rows[0].id]);
+    await this.sembrarCategorias(db, e.rows[0].id as string);
     return { familiaId, espacioId: e.rows[0].id };
   }
 
@@ -122,7 +144,7 @@ export class AuthRepository {
     await db.query(`UPDATE usuario SET intentos_fallidos=0, bloqueado_hasta=NULL, ultimo_acceso_en=now() WHERE id=$1`, [id]);
   }
 
-  async auditar(db: Pick<Db, 'query'>, usuarioId: string | null, accion: 'LOGIN' | 'LOGIN_FALLIDO' | 'LOGOUT', ip: string | null, datos?: unknown) {
+  async auditar(db: Pick<Db, 'query'>, usuarioId: string | null, accion: 'LOGIN' | 'LOGIN_FALLIDO' | 'LOGOUT' | 'ACTUALIZAR' | 'CAMBIO_PASSWORD', ip: string | null, datos?: unknown) {
     await db.query(
       `INSERT INTO auditoria (usuario_id, entidad, entidad_id, accion, datos_despues, ip) VALUES ($1,'usuario',$1,$2,$3,$4)`,
       [usuarioId, accion, datos ? JSON.stringify(datos) : null, ip]);
@@ -137,16 +159,16 @@ export class AuthRepository {
 
   async sesionPorHash(hash: string) {
     const r = await this.db.pool.query(
-      `SELECT s.id, s.usuario_id, s.expira_en, s.revocada_en, u.estado FROM sesion s JOIN usuario u ON u.id = s.usuario_id WHERE s.token_hash=$1`, [hash]);
-    return r.rows[0] as { id: string; usuario_id: string; expira_en: Date; revocada_en: Date | null; estado: string } | undefined;
+      `SELECT s.id, s.usuario_id, s.expira_en, s.revocada_en, s.motivo_revocacion, u.estado FROM sesion s JOIN usuario u ON u.id = s.usuario_id WHERE s.token_hash=$1`, [hash]);
+    return r.rows[0] as { id: string; usuario_id: string; expira_en: Date; revocada_en: Date | null; motivo_revocacion: string | null; estado: string } | undefined;
   }
 
-  async revocarSesion(db: Pick<Db, 'query'>, id: string) {
-    await db.query(`UPDATE sesion SET revocada_en = now() WHERE id=$1 AND revocada_en IS NULL`, [id]);
+  async revocarSesion(db: Pick<Db, 'query'>, id: string, motivo: 'ROTADA' | 'LOGOUT') {
+    await db.query(`UPDATE sesion SET revocada_en = now(), motivo_revocacion = $2 WHERE id=$1 AND revocada_en IS NULL`, [id, motivo]);
   }
 
   async revocarSesionesDeUsuario(usuarioId: string) {
-    await this.db.pool.query(`UPDATE sesion SET revocada_en = now() WHERE usuario_id=$1 AND revocada_en IS NULL`, [usuarioId]);
+    await this.db.pool.query(`UPDATE sesion SET revocada_en = now(), motivo_revocacion = 'ROTADA' WHERE usuario_id=$1 AND revocada_en IS NULL`, [usuarioId]);
   }
 
   async contexto(usuarioId: string) {

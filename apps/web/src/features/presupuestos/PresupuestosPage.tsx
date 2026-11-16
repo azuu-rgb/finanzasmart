@@ -1,0 +1,303 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../shared/http/client';
+import { Alerta, Boton, Campo, Logo } from '../../shared/ui/ui';
+import { useAuth } from '../auth/AuthContext';
+import {
+  editarPresupuesto, listarCategorias, listarPresupuestos, crearPresupuesto,
+  Categoria, Presupuesto,
+} from './api';
+import {
+  limiteSchema, presupuestoSchema, PresupuestoFormulario,
+} from './validacion';
+
+function mesActual() {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function dinero(monto: number, moneda: string) {
+  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda }).format(monto);
+}
+
+function mensajeError(error: unknown) {
+  return error instanceof Error ? error.message : 'Ocurrió un error inesperado';
+}
+
+function FormularioNuevo({
+  categorias, periodo, espacioId, alCrear, cancelar,
+}: {
+  categorias: Categoria[];
+  periodo: string;
+  espacioId: string;
+  alCrear: () => Promise<void>;
+  cancelar: () => void;
+}) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const {
+    register, handleSubmit, setError, clearErrors, formState: { errors, isSubmitting },
+  } = useForm<PresupuestoFormulario>({
+    resolver: zodResolver(presupuestoSchema),
+    defaultValues: { categoriaId: '', limite: '', umbralAlertaPct: '90' },
+  });
+
+  const guardar = handleSubmit(async (datos) => {
+    clearErrors('categoriaId');
+    setAviso(null);
+    try {
+      await crearPresupuesto({
+        espacioId,
+        periodo,
+        categoriaId: datos.categoriaId,
+        limite: Number(datos.limite),
+        umbralAlertaPct: datos.umbralAlertaPct === '' ? 90 : Number(datos.umbralAlertaPct),
+      });
+      cancelar();
+      await alCrear();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.codigo === 'PRESUPUESTO_DUPLICADO') {
+        setError('categoriaId', { type: 'server', message: 'Ya existe un presupuesto para esa categoría y mes' });
+        return;
+      }
+      if (error instanceof ApiError && error.codigo === 'LIMITE_INVALIDO') {
+        setError('limite', { type: 'server', message: error.message });
+        return;
+      }
+      setAviso(mensajeError(error));
+    }
+  });
+
+  return (
+    <section className="panel" aria-labelledby="crear-presupuesto">
+      <h2 id="crear-presupuesto">Nuevo presupuesto</h2>
+      {aviso ? <Alerta>{aviso}</Alerta> : null}
+      <form className="presupuestos__formulario" onSubmit={guardar} noValidate>
+        <div className="campo">
+          <label htmlFor="categoria">Categoría de gasto</label>
+          <select id="categoria" aria-invalid={!!errors.categoriaId} aria-describedby={errors.categoriaId ? 'categoria-error' : undefined} {...register('categoriaId')}>
+            <option value="">Elige una categoría</option>
+            {categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nombre}</option>)}
+          </select>
+          {errors.categoriaId?.message
+            ? <p id="categoria-error" className="campo__error" role="alert">{errors.categoriaId.message}</p>
+            : null}
+        </div>
+        <Campo
+          etiqueta="Límite mensual"
+          type="number"
+          min="0.01"
+          step="0.01"
+          inputMode="decimal"
+          error={errors.limite?.message}
+          {...register('limite')}
+        />
+        <Campo
+          etiqueta="Umbral de alerta (%)"
+          type="number"
+          min="1"
+          max="100"
+          step="1"
+          ayuda="Por defecto, 90 %."
+          error={errors.umbralAlertaPct?.message}
+          {...register('umbralAlertaPct')}
+        />
+        <div className="presupuestos__acciones-formulario">
+          <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
+          <Boton type="button" variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar</Boton>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function FormularioEdicion({
+  presupuesto, guardar, cancelar,
+}: {
+  presupuesto: Presupuesto;
+  guardar: (limite: number) => Promise<void>;
+  cancelar: () => void;
+}) {
+  const { register, handleSubmit, formState: { errors, isSubmitting } } =
+    useForm<{ limite: string }>({
+      resolver: zodResolver(limiteSchema),
+      defaultValues: { limite: String(presupuesto.limite) },
+    });
+
+  return (
+    <form className="presupuesto__edicion" noValidate onSubmit={handleSubmit(({ limite }) => guardar(Number(limite)))}>
+      <Campo
+        etiqueta={`Nuevo límite para ${presupuesto.categoriaNombre}`}
+        type="number"
+        min="0.01"
+        step="0.01"
+        error={errors.limite?.message}
+        {...register('limite')}
+      />
+      <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
+      <Boton type="button" variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar</Boton>
+    </form>
+  );
+}
+
+export default function PresupuestosPage() {
+  const { contexto } = useAuth();
+  const espacios = contexto?.espacios ?? [];
+  const tienePersonalYFamiliar = espacios.some((espacio) => espacio.tipo === 'PERSONAL')
+    && espacios.some((espacio) => espacio.tipo === 'FAMILIAR');
+  const [espacioId, setEspacioId] = useState(() => espacios.find((espacio) => espacio.tipo === 'PERSONAL')?.id ?? espacios[0]?.id ?? '');
+  const [periodo, setPeriodo] = useState(mesActual);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
+  const [moneda, setMoneda] = useState('MXN');
+
+  const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
+  const esEditorFamiliar = espacio?.tipo === 'FAMILIAR' && espacio.rol !== 'ADMIN';
+
+  const cargar = useCallback(async () => {
+    if (!espacioId) {
+      setCategorias([]);
+      setPresupuestos([]);
+      setCargando(false);
+      return;
+    }
+    setCargando(true);
+    try {
+      const [categoriasCargadas, presupuestosCargados] = await Promise.all([
+        listarCategorias(espacioId, 'GASTO'),
+        listarPresupuestos(espacioId, periodo),
+      ]);
+      setCategorias(categoriasCargadas);
+      setPresupuestos(presupuestosCargados);
+      if (espacio?.moneda) setMoneda(espacio.moneda);
+      setAviso(null);
+    } catch (error) {
+      setAviso({ tipo: 'error', texto: mensajeError(error) });
+    } finally {
+      setCargando(false);
+    }
+  }, [espacioId, periodo, espacio]);
+
+  useEffect(() => { void cargar(); }, [cargar]);
+
+  const crearCompleto = async () => {
+    setMostrarFormulario(false);
+    await cargar();
+    setAviso({ tipo: 'exito', texto: 'Presupuesto creado' });
+  };
+
+  const guardarLimite = async (id: string, limite: number) => {
+    setAviso(null);
+    try {
+      await editarPresupuesto(id, { limite });
+      setEditandoId(null);
+      await cargar();
+      setAviso({ tipo: 'exito', texto: 'Presupuesto actualizado' });
+    } catch (error) {
+      setAviso({ tipo: 'error', texto: mensajeError(error) });
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="barra">
+        <Logo />
+        <div className="acciones"><Link to="/inicio" className="enlace">Volver al inicio</Link><Link to="/perfil" className="enlace">Mi perfil</Link></div>
+      </header>
+      <main className="contenido presupuestos">
+        <h1>Presupuestos</h1>
+        <section className="panel presupuestos__filtros" aria-label="Filtros de presupuesto">
+          {tienePersonalYFamiliar ? (
+            <div className="campo">
+              <label htmlFor="espacio">Espacio</label>
+              <select id="espacio" value={espacioId} onChange={(evento) => {
+                setEspacioId(evento.target.value);
+                setMostrarFormulario(false);
+                setEditandoId(null);
+              }}>
+                {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
+              </select>
+            </div>
+          ) : null}
+          <div className="campo">
+            <label htmlFor="periodo">Mes</label>
+            <input id="periodo" type="month" value={periodo} onChange={(evento) => setPeriodo(evento.target.value)} />
+          </div>
+        </section>
+
+        {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
+
+        {esEditorFamiliar ? (
+          <Alerta tipo="info">Solo el administrador de la familia puede crear o editar presupuestos</Alerta>
+        ) : null}
+
+        {!esEditorFamiliar && !mostrarFormulario ? (
+          <div className="presupuestos__nuevo">
+            <Boton onClick={() => { setAviso(null); setMostrarFormulario(true); }}>Nuevo presupuesto</Boton>
+          </div>
+        ) : null}
+
+        {mostrarFormulario && !esEditorFamiliar ? (
+          <FormularioNuevo
+            categorias={categorias}
+            periodo={periodo}
+            espacioId={espacioId}
+            alCrear={crearCompleto}
+            cancelar={() => setMostrarFormulario(false)}
+          />
+        ) : null}
+
+        <section className="panel" aria-labelledby="lista-presupuestos">
+          <h2 id="lista-presupuestos">Presupuestos del mes</h2>
+          {cargando ? <p className="cargando-lista" role="status">Cargando presupuestos…</p>
+            : presupuestos.length === 0 ? <p className="muted">Aún no tienes presupuestos para este mes</p>
+              : <ul className="lista lista-presupuestos">
+                {presupuestos.map((presupuesto) => {
+                  const porcentaje = Math.max(0, presupuesto.porcentajeConsumo);
+                  const tono = porcentaje >= 100 ? 'error'
+                    : porcentaje >= presupuesto.umbralAlertaPct ? 'advertencia' : 'normal';
+                  return (
+                    <li key={presupuesto.id} className="presupuesto">
+                      <div className="presupuesto__encabezado">
+                        <strong>{presupuesto.categoriaNombre}</strong>
+                        {editandoId === presupuesto.id
+                          ? <FormularioEdicion
+                            presupuesto={presupuesto}
+                            guardar={(limite) => guardarLimite(presupuesto.id, limite)}
+                            cancelar={() => setEditandoId(null)}
+                          />
+                          : <div className="presupuesto__resumen">
+                            <span>{dinero(presupuesto.gastado, moneda)} de {dinero(presupuesto.limite, moneda)}</span>
+                            {!esEditorFamiliar
+                              ? <button className="enlace" type="button" onClick={() => setEditandoId(presupuesto.id)}>Editar límite</button>
+                              : null}
+                          </div>}
+                      </div>
+                      <div
+                        className={`presupuesto__barra presupuesto__barra--${tono}`}
+                        role="progressbar"
+                        aria-label={`Consumo de ${presupuesto.categoriaNombre}`}
+                        aria-valuenow={porcentaje}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <span style={{ width: `${Math.min(porcentaje, 100)}%` }} />
+                      </div>
+                      <div className="presupuesto__pie">
+                        <span>{porcentaje}% consumido</span>
+                        <span>Alerta al {presupuesto.umbralAlertaPct}%</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>}
+        </section>
+      </main>
+    </div>
+  );
+}

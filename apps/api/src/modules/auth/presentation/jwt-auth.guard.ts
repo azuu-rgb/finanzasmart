@@ -10,8 +10,9 @@ export class JwtAuthGuard implements CanActivate {
     const h: string | undefined = req.headers['authorization'];
     const token = h?.startsWith('Bearer ') ? h.slice(7) : undefined;
     try {
-      const p = await this.jwt.verifyAsync<{ sub: string }>(token ?? '');
+      const p = await this.jwt.verifyAsync<{ sub: string; sid?: string }>(token ?? '');
       req.usuarioId = p.sub;
+      req.sesionId = p.sid;
       return true;
     } catch {
       throw new ErrorNegocio(HttpStatus.UNAUTHORIZED, 'NO_AUTENTICADO', 'Inicia sesión para continuar');
@@ -20,3 +21,5 @@ export class JwtAuthGuard implements CanActivate {
 }
 
 export const UsuarioId = createParamDecorator((_d: unknown, ctx: ExecutionContext): string => ctx.switchToHttp().getRequest().usuarioId);
+
+export const SesionId = createParamDecorator((_d: unknown, ctx: ExecutionContext): string | undefined => ctx.switchToHttp().getRequest().sesionId);
