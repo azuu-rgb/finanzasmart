@@ -7,6 +7,7 @@ const RegistroPage = lazy(() => import('../features/auth/pages/RegistroPage'));
 const VerificarPage = lazy(() => import('../features/auth/pages/VerificarPage'));
 const InicioPage = lazy(() => import('../features/auth/pages/InicioPage'));
 const PerfilPage = lazy(() => import('../features/perfil/PerfilPage'));
+const PresupuestosPage = lazy(() => import('../features/presupuestos/PresupuestosPage'));
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <Route element={<SoloAutenticados />}>
           <Route path="/inicio" element={<InicioPage />} />
           <Route path="/perfil" element={<PerfilPage />} />
+          <Route path="/presupuestos" element={<PresupuestosPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/inicio" replace />} />
       </Routes>
