@@ -4,7 +4,7 @@ export interface Env {
   jwtSecret: string;
   codePepper: string;
   mailDriver: 'smtp' | 'console';
-  smtp: { host: string; port: number; from: string };
+  smtp: { host: string; port: number; from: string; user?: string; pass?: string };
   throttle: boolean;
   cookieSecure: boolean;
 }
@@ -28,7 +28,10 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
     smtp: {
       host: src.SMTP_HOST ?? 'localhost',
       port: Number(src.SMTP_PORT ?? 1025),
-      from: src.SMTP_FROM ?? 'FinanzasSmart <no-responder@finanzasmart.local>',
+      user: src.SMTP_USER || undefined,
+      pass: src.SMTP_PASS || undefined,
+      // Con un servidor real, el remitente suele tener que coincidir con la cuenta autenticada.
+      from: src.SMTP_FROM || (src.SMTP_USER ? `FinanzasSmart <${src.SMTP_USER}>` : 'FinanzasSmart <no-responder@finanzasmart.local>'),
     },
     throttle: src.DISABLE_THROTTLE !== '1',
     // En local con HTTP (Docker Compose en localhost) se desactiva con COOKIE_SECURE=false.
