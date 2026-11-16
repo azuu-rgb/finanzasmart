@@ -1,14 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/http/client';
 import { Alerta, Boton, Campo, Logo, Tarjeta } from '../../../shared/ui/ui';
 import { registrar } from '../api';
 import { REGLAS_PASSWORD, RegistroForm, registroSchema } from '../validacion';
+import { rutaDeRetorno } from '../returnTo';
 
 export default function RegistroPage() {
   const nav = useNavigate();
+  const location = useLocation();
+  const volver = rutaDeRetorno(new URLSearchParams(location.search).get('volver'));
+  const volverQuery = volver !== '/inicio' ? `?volver=${encodeURIComponent(volver)}` : '';
   const [error, setError] = useState<string | null>(null);
   const [duplicado, setDuplicado] = useState(false);
   const [verPass, setVerPass] = useState(false);
@@ -25,7 +29,7 @@ export default function RegistroPage() {
         ...(d.plan === 'FAMILIAR' && d.familiaModo === 'NUEVA' && d.nombreFamilia ? { nombreFamilia: d.nombreFamilia } : {}),
         ...(d.plan === 'FAMILIAR' && d.familiaModo === 'UNIRME' ? { codigoFamilia: d.codigoFamilia } : {}),
       });
-      nav('/verificar', { state: { correo: d.correo.trim().toLowerCase() } });
+      nav(`/verificar${volverQuery}`, { state: { correo: d.correo.trim().toLowerCase() } });
     } catch (e) {
       if (e instanceof ApiError && e.codigo === 'CORREO_REGISTRADO') setDuplicado(true);
       setError(e instanceof Error ? e.message : 'Ocurrió un error inesperado');
@@ -37,7 +41,7 @@ export default function RegistroPage() {
       <Logo />
       <h1>Crea tu cuenta</h1>
       <p className="subtitulo">Te enviaremos un código a tu correo para confirmar que eres tú.</p>
-      {error ? <Alerta>{error}{duplicado ? <> <Link to="/login">Iniciar sesión</Link></> : null}</Alerta> : null}
+      {error ? <Alerta>{error}{duplicado ? <> <Link to={`/login${volverQuery}`}>Iniciar sesión</Link></> : null}</Alerta> : null}
       <form onSubmit={enviar} noValidate>
         <fieldset className="planes">
           <legend>¿Cómo vas a usar FinanzasSmart?</legend>
@@ -80,7 +84,7 @@ export default function RegistroPage() {
         <Campo etiqueta="Confirmar contraseña" type={verPass ? 'text' : 'password'} autoComplete="new-password" error={errors.confirmar?.message} {...register('confirmar')} />
         <Boton type="submit" cargando={isSubmitting}>Crear cuenta y enviar código</Boton>
       </form>
-      <p className="enlace-centro">¿Ya tienes cuenta? <Link to="/login">Iniciar sesión</Link></p>
+      <p className="enlace-centro">¿Ya tienes cuenta? <Link to={`/login${volverQuery}`}>Iniciar sesión</Link></p>
     </Tarjeta>
   );
 }

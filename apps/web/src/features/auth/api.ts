@@ -1,7 +1,7 @@
 import { api, renovarSesion } from '../../shared/http/client';
 
 export interface Usuario { id: string; correo: string; nombres: string; apellidos: string }
-export interface Espacio { id: string; tipo: 'PERSONAL' | 'FAMILIAR'; moneda: string; familia_nombre: string | null; rol: string | null; codigo_familia: string | null }
+export interface Espacio { id: string; tipo: 'PERSONAL' | 'FAMILIAR'; moneda: string; familia_id?: string | null; familia_nombre: string | null; rol: string | null; codigo_familia: string | null }
 export interface Contexto { usuario: Usuario & { telefono: string | null }; espacios: Espacio[] }
 export interface Sesion { accessToken: string; expiresIn: number; usuario: Usuario }
 export interface SesionVerificada extends Sesion { contexto: Contexto; avisoFamilia?: string }

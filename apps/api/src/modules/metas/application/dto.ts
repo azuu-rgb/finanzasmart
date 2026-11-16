@@ -49,3 +49,16 @@ export class ActualizarMetaDto {
   @IsIn(['ACTIVA', 'PAUSADA', 'CANCELADA'], { message: 'El estado de la meta no es válido' })
   estado?: 'ACTIVA' | 'PAUSADA' | 'CANCELADA';
 }
+
+export class RegistrarAporteMetaDto {
+  @Transform(numeroSiEsCadena) @Allow()
+  monto: unknown;
+  @ValidateIf((_dto, value) => value !== undefined)
+  @Allow()
+  fechaAporte?: unknown;
+  @ValidateIf((_dto, value) => value !== undefined)
+  @Transform(limpiar)
+  @IsString()
+  @MaxLength(200, { message: 'La nota no puede exceder 200 caracteres' })
+  nota?: string;
+}

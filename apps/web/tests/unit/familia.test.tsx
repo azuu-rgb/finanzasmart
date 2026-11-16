@@ -1,0 +1,175 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../src/shared/http/client';
+import type { Espacio } from '../../src/features/auth/api';
+import type { Familia, InvitacionPublica } from '../../src/features/familia/api';
+
+const mocks = vi.hoisted(() => ({
+  crearFamilia: vi.fn(),
+  obtenerFamilia: vi.fn(),
+  invitar: vi.fn(),
+  cancelarInvitacion: vi.fn(),
+  verInvitacion: vi.fn(),
+  aceptarInvitacion: vi.fn(),
+  refrescarContexto: vi.fn(),
+  useAuth: vi.fn(),
+}));
+
+vi.mock('../../src/features/familia/api', () => ({
+  crearFamilia: mocks.crearFamilia,
+  obtenerFamilia: mocks.obtenerFamilia,
+  invitar: mocks.invitar,
+  cancelarInvitacion: mocks.cancelarInvitacion,
+  verInvitacion: mocks.verInvitacion,
+  aceptarInvitacion: mocks.aceptarInvitacion,
+}));
+vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
+
+import FamiliaPage from '../../src/features/familia/FamiliaPage';
+import InvitacionPage from '../../src/features/familia/InvitacionPage';
+
+const espacioFamiliar: Espacio = {
+  id: 'espacio-familia',
+  tipo: 'FAMILIAR',
+  moneda: 'MXN',
+  familia_id: 'familia-id',
+  familia_nombre: 'Familia Rodríguez',
+  rol: 'ADMIN',
+  codigo_familia: 'FAM-ABCD-EFGH',
+};
+
+const familia: Familia = {
+  id: 'familia-id',
+  nombre: 'Familia Rodríguez',
+  miRol: 'ADMIN',
+  miembros: [{ usuarioId: 'admin', nombres: 'Ana', apellidos: 'Pérez', rol: 'ADMIN', unidoEn: '2026-01-01' }],
+  invitacionesPendientes: [],
+};
+
+const invitacion: InvitacionPublica = {
+  familia: 'Familia Rodríguez',
+  rol: 'EDITOR',
+  correoEnmascarado: 'm***@gmail.com',
+  estado: 'PENDIENTE',
+  expiraEn: '2099-12-20T00:00:00Z',
+};
+
+function renderFamilia(espacios: Espacio[] = [], lista: Familia | null = null) {
+  mocks.useAuth.mockReturnValue({ contexto: { espacios }, refrescarContexto: mocks.refrescarContexto });
+  if (lista) mocks.obtenerFamilia.mockResolvedValue(lista);
+  return render(<MemoryRouter><FamiliaPage /></MemoryRouter>);
+}
+
+function renderInvitacion(estado: 'autenticado' | 'anonimo' = 'anonimo', respuesta?: InvitacionPublica) {
+  mocks.useAuth.mockReturnValue({ estado, refrescarContexto: mocks.refrescarContexto });
+  if (respuesta) mocks.verInvitacion.mockResolvedValue(respuesta);
+  return render(
+    <MemoryRouter initialEntries={['/invitaciones/token-abc']}>
+      <Routes><Route path="/invitaciones/:token" element={<InvitacionPage />} /><Route path="/familia" element={<p>Familia abierta</p>} /></Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.crearFamilia.mockResolvedValue({ id: 'familia-id', nombre: 'Familia Rodríguez' });
+  mocks.obtenerFamilia.mockResolvedValue(familia);
+  mocks.invitar.mockResolvedValue({ id: 'inv-1', correo: 'persona@gmail.com', rol: 'EDITOR', expiraEn: '2099-12-20' });
+  mocks.cancelarInvitacion.mockResolvedValue(undefined);
+  mocks.verInvitacion.mockResolvedValue(invitacion);
+  mocks.aceptarInvitacion.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
+  mocks.refrescarContexto.mockResolvedValue(undefined);
+});
+
+describe('FamiliaPage', () => {
+  it('crea una familia y refresca el contexto', async () => {
+    renderFamilia();
+    await userEvent.type(screen.getByLabelText('Nombre de la familia'), 'Familia Rodríguez');
+    await userEvent.click(screen.getByRole('button', { name: 'Crear familia' }));
+
+    expect(await screen.findByRole('heading', { name: 'Familia Rodríguez' })).toBeInTheDocument();
+    expect(mocks.crearFamilia).toHaveBeenCalledWith('Familia Rodríguez');
+    expect(mocks.refrescarContexto).toHaveBeenCalled();
+  });
+
+  it('invita y muestra el aviso de éxito', async () => {
+    renderFamilia([espacioFamiliar], familia);
+    await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'persona@gmail.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Invitar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitación enviada a persona@gmail.com. Vence en 7 días');
+    expect(mocks.invitar).toHaveBeenCalledWith('familia-id', { correo: 'persona@gmail.com', rol: 'EDITOR' });
+  });
+
+  it('no llama a la API cuando el correo es inválido', async () => {
+    renderFamilia([espacioFamiliar], familia);
+    await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'no-es-correo');
+    await userEvent.click(screen.getByRole('button', { name: 'Invitar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Correo inválido');
+    expect(mocks.invitar).not.toHaveBeenCalled();
+  });
+
+  it('muestra errores de conflicto debajo del correo', async () => {
+    mocks.invitar.mockRejectedValue(new ApiError(409, 'YA_ES_MIEMBRO', 'Esa persona ya es integrante de la familia'));
+    renderFamilia([espacioFamiliar], familia);
+    await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'persona@gmail.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Invitar' }));
+
+    expect(await screen.findByText('Esa persona ya es integrante de la familia')).toBeInTheDocument();
+  });
+
+  it('un EDITOR no ve el formulario para invitar', async () => {
+    renderFamilia([{ ...espacioFamiliar, rol: 'EDITOR' }], { ...familia, miRol: 'EDITOR' });
+    expect(await screen.findByText('Solo el administrador de la familia puede invitar integrantes')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Invitar' })).not.toBeInTheDocument();
+  });
+});
+
+describe('InvitacionPage', () => {
+  it('muestra la invitación vencida', async () => {
+    renderInvitacion('anonimo', { ...invitacion, estado: 'EXPIRADA' });
+    expect(await screen.findByRole('heading', { name: 'La invitación expiró' })).toBeInTheDocument();
+  });
+
+  it('muestra la acción de unirse cuando hay sesión', async () => {
+    renderInvitacion('autenticado');
+    expect(await screen.findByRole('button', { name: 'Unirme a la familia' })).toBeInTheDocument();
+  });
+
+  it('muestra login y registro cuando no hay sesión', async () => {
+    renderInvitacion('anonimo');
+    expect(await screen.findByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute(
+      'href',
+      '/login?volver=%2Finvitaciones%2Ftoken-abc',
+    );
+    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument();
+  });
+
+  it('después de aceptar refresca el contexto y navega a familia', async () => {
+    renderInvitacion('autenticado');
+    await userEvent.click(await screen.findByRole('button', { name: 'Unirme a la familia' }));
+    expect(await screen.findByText('Familia abierta')).toBeInTheDocument();
+    expect(mocks.refrescarContexto).toHaveBeenCalled();
+  });
+
+  it('muestra el error de correo distinto', async () => {
+    mocks.aceptarInvitacion.mockRejectedValue(new ApiError(403, 'INVITACION_OTRO_CORREO', 'Esta invitación es para otro correo'));
+    renderInvitacion('autenticado');
+    await userEvent.click(await screen.findByRole('button', { name: 'Unirme a la familia' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Esta invitación es para otro correo. Cierra sesión e inicia con el correo invitado',
+    );
+  });
+
+  it('muestra el estado no encontrada para un token inexistente', async () => {
+    mocks.verInvitacion.mockRejectedValue(new ApiError(404, 'INVITACION_NO_ENCONTRADA', 'No encontrada'));
+    renderInvitacion();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Esta invitación no existe' })).toBeInTheDocument());
+  });
+});

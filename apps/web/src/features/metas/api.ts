@@ -31,8 +31,36 @@ export interface MetaCambios {
   estado?: Exclude<EstadoMeta, 'LOGRADA'>;
 }
 
+export interface Aporte {
+  id: string;
+  monto: number;
+  fechaAporte: string;
+  nota: string | null;
+}
+
+export interface MetaDetalle extends Meta {
+  aportes: Aporte[];
+}
+
+export interface AporteNuevo {
+  monto: number;
+  fechaAporte?: string;
+  nota?: string;
+}
+
+export interface AporteRegistrado {
+  aporte: Aporte;
+  meta: Meta;
+  lograda: boolean;
+}
+
 export const listarMetas = (espacioId: string) =>
   api<Meta[]>(`/metas?${new URLSearchParams({ espacioId })}`);
+
+export const obtenerMeta = (metaId: string) => api<MetaDetalle>(`/metas/${metaId}`);
+
+export const registrarAporte = (metaId: string, datos: AporteNuevo) =>
+  api<AporteRegistrado>(`/metas/${metaId}/aportes`, { method: 'POST', json: datos });
 
 export const crearMeta = (datos: MetaNueva) =>
   api<Meta>('/metas', { method: 'POST', json: datos });

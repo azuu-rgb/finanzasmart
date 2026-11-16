@@ -5,11 +5,19 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo, Logo } from '../../shared/ui/ui';
 import { useAuth } from '../auth/AuthContext';
-import { editarMeta, listarMetas, crearMeta, EstadoMeta, Meta } from './api';
-import { editarMetaSchema, fechaMinimaMeta, EditarMetaFormulario, metaSchema, MetaFormulario } from './validacion';
+import {
+  Aporte, AporteRegistrado, crearMeta, editarMeta, listarMetas, Meta, obtenerMeta,
+  registrarAporte, EstadoMeta,
+} from './api';
+import {
+  aporteSchema, AporteFormulario, editarMetaSchema, fechaMinimaMeta, hoyMeta,
+  EditarMetaFormulario, metaSchema, MetaFormulario,
+} from './validacion';
 
 function dinero(monto: number, moneda: string) {
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda }).format(monto);
+  return new Intl.NumberFormat('es-MX', {
+    style: 'currency', currency: moneda, minimumFractionDigits: 0, maximumFractionDigits: 2,
+  }).format(monto);
 }
 
 function fechaLegible(fecha: string | null) {
@@ -30,6 +38,47 @@ function etiquetaEstado(estado: EstadoMeta) {
     LOGRADA: 'Lograda',
     CANCELADA: 'Cancelada',
   }[estado];
+}
+
+function FormularioAporte({
+  metaId, registrar, alRegistrar, alError,
+}: {
+  metaId: string;
+  registrar: (metaId: string, datos: { monto: number; fechaAporte?: string; nota?: string }) => Promise<AporteRegistrado>;
+  alRegistrar: (resultado: AporteRegistrado) => void;
+  alError: (error: unknown) => void;
+}) {
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<AporteFormulario>({
+    resolver: zodResolver(aporteSchema),
+    defaultValues: { monto: '', fechaAporte: hoyMeta(), nota: '' },
+  });
+
+  const enviar = handleSubmit(async (datos) => {
+    try {
+      const resultado = await registrar(metaId, {
+        monto: Number(datos.monto),
+        fechaAporte: datos.fechaAporte || undefined,
+        nota: datos.nota.trim() || undefined,
+      });
+      alRegistrar(resultado);
+    } catch (error) {
+      alError(error);
+    }
+  });
+
+  return (
+    <form className="metas__formulario metas__formulario-aporte" aria-label="Registrar aporte" noValidate onSubmit={enviar}>
+      <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal"
+        error={errors.monto?.message} {...register('monto')} />
+      <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()}
+        error={errors.fechaAporte?.message} {...register('fechaAporte')} />
+      <Campo etiqueta="Nota (opcional)" maxLength={200} error={errors.nota?.message}
+        {...register('nota')} />
+      <div className="metas__formulario-acciones">
+        <Boton type="submit" cargando={isSubmitting}>Aportar</Boton>
+      </div>
+    </form>
+  );
 }
 
 function FormularioNuevaMeta({
@@ -160,6 +209,11 @@ export default function MetasPage() {
   const [errorCarga, setErrorCarga] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null);
   const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [aportandoId, setAportandoId] = useState<string | null>(null);
+  const [historialId, setHistorialId] = useState<string | null>(null);
+  const [historial, setHistorial] = useState<Record<string, Aporte[]>>({});
+  const [cargandoHistorialId, setCargandoHistorialId] = useState<string | null>(null);
+  const [felicitacion, setFelicitacion] = useState<{ metaId: string; texto: string } | null>(null);
 
   const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
   const moneda = espacio?.moneda ?? metas[0]?.monedaCodigo ?? 'MXN';
@@ -214,6 +268,55 @@ export default function MetasPage() {
       await actualizar(meta.id, { estado });
     } catch (error) {
       setAviso({ tipo: 'error', texto: mensajeError(error) });
+    }
+  };
+
+  const recibirAporte = (resultado: AporteRegistrado) => {
+    setMetas((actuales) => actuales.map((meta) => meta.id === resultado.meta.id ? resultado.meta : meta));
+    setHistorial((actual) => {
+      const aportesPrevios = actual[resultado.meta.id];
+      if (!aportesPrevios) return actual;
+      return {
+        ...actual,
+        [resultado.meta.id]: [...aportesPrevios, resultado.aporte]
+          .sort((a, b) => b.fechaAporte.localeCompare(a.fechaAporte)),
+      };
+    });
+    setAportandoId(null);
+    setAviso({ tipo: 'exito', texto: 'Aporte registrado' });
+    setFelicitacion(resultado.lograda
+      ? { metaId: resultado.meta.id, texto: `¡Felicidades! Lograste tu meta «${resultado.meta.nombre}»` }
+      : null);
+  };
+
+  const manejarErrorAporte = async (error: unknown) => {
+    setFelicitacion(null);
+    if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_NO_ACTIVA') {
+      await cargar();
+      setAviso({ tipo: 'error', texto: 'Solo puedes aportar a metas activas' });
+      setAportandoId(null);
+      return;
+    }
+    setAviso({ tipo: 'error', texto: mensajeError(error) });
+  };
+
+  const alternarHistorial = async (metaId: string) => {
+    if (historialId === metaId) {
+      setHistorialId(null);
+      return;
+    }
+    setHistorialId(metaId);
+    if (historial[metaId]) return;
+
+    setCargandoHistorialId(metaId);
+    try {
+      const detalle = await obtenerMeta(metaId);
+      setHistorial((actual) => ({ ...actual, [metaId]: detalle.aportes }));
+    } catch (error) {
+      setAviso({ tipo: 'error', texto: mensajeError(error) });
+      setHistorialId(null);
+    } finally {
+      setCargandoHistorialId(null);
     }
   };
 
@@ -286,8 +389,51 @@ export default function MetasPage() {
                           </div>
                           <div className="meta__progreso">
                             <span>{porcentaje}% completado</span>
-                            <span>Restante: {dinero(meta.restante, moneda)}</span>
+                            <span>Te faltan {dinero(meta.restante, moneda)}</span>
                           </div>
+                          {felicitacion?.metaId === meta.id && meta.estado === 'LOGRADA'
+                            ? <Alerta tipo="exito">{felicitacion.texto}</Alerta>
+                            : null}
+                          {!soloConsulta && meta.estado === 'ACTIVA' ? (
+                            <div className="meta__acciones">
+                              <Boton variante="secundario" onClick={() => {
+                                setAviso(null);
+                                setFelicitacion(null);
+                                setAportandoId(aportandoId === meta.id ? null : meta.id);
+                              }}>Aportar</Boton>
+                            </div>
+                          ) : null}
+                          <div className="meta__acciones">
+                            <Boton variante="secundario" aria-expanded={historialId === meta.id}
+                              onClick={() => void alternarHistorial(meta.id)}>
+                              {historialId === meta.id ? 'Ocultar aportes' : 'Ver aportes'}
+                            </Boton>
+                          </div>
+                          {aportandoId === meta.id ? (
+                            <FormularioAporte
+                              metaId={meta.id}
+                              registrar={registrarAporte}
+                              alRegistrar={recibirAporte}
+                              alError={(error) => void manejarErrorAporte(error)}
+                            />
+                          ) : null}
+                          {historialId === meta.id ? (
+                            <div className="meta__historial" role="region" aria-label={`Historial de aportes de ${meta.nombre}`}>
+                              {cargandoHistorialId === meta.id
+                                ? <p role="status">Cargando aportes…</p>
+                                : (historial[meta.id] ?? []).length === 0
+                                  ? <p className="muted">Aún no hay aportes</p>
+                                  : <ul>
+                                    {(historial[meta.id] ?? []).map((aporte) => (
+                                      <li key={aporte.id}>
+                                        <time dateTime={aporte.fechaAporte}>{fechaLegible(aporte.fechaAporte)}</time>
+                                        <span>{dinero(aporte.monto, moneda)}</span>
+                                        {aporte.nota ? <span>{aporte.nota}</span> : null}
+                                      </li>
+                                    ))}
+                                  </ul>}
+                            </div>
+                          ) : null}
                           {!soloConsulta && !cerrada ? (
                             <div className="meta__acciones">
                               <Boton variante="secundario" onClick={() => setEditandoId(meta.id)}>Editar</Boton>

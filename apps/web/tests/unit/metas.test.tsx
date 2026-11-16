@@ -1,16 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/http/client';
-import { Meta } from '../../src/features/metas/api';
-import { fechaMinimaMeta, metaSchema } from '../../src/features/metas/validacion';
+import { Aporte, AporteRegistrado, Meta } from '../../src/features/metas/api';
+import { aporteSchema, fechaMinimaMeta, hoyMeta, metaSchema } from '../../src/features/metas/validacion';
 import type { Espacio } from '../../src/features/auth/api';
 
 const mocks = vi.hoisted(() => ({
   listarMetas: vi.fn(),
   crearMeta: vi.fn(),
   editarMeta: vi.fn(),
+  registrarAporte: vi.fn(),
+  obtenerMeta: vi.fn(),
   useAuth: vi.fn(),
 }));
 
@@ -18,6 +20,8 @@ vi.mock('../../src/features/metas/api', () => ({
   listarMetas: mocks.listarMetas,
   crearMeta: mocks.crearMeta,
   editarMeta: mocks.editarMeta,
+  registrarAporte: mocks.registrarAporte,
+  obtenerMeta: mocks.obtenerMeta,
 }));
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
 
@@ -75,6 +79,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.crearMeta.mockResolvedValue(laptop);
   mocks.editarMeta.mockResolvedValue(laptop);
+  mocks.registrarAporte.mockResolvedValue({
+    aporte: { id: 'aporte-2500', monto: 2500, fechaAporte: hoyMeta(), nota: null },
+    meta: { ...laptop, aportado: 2500, porcentaje: 25, restante: 7500 },
+    lograda: false,
+  } satisfies AporteRegistrado);
+  mocks.obtenerMeta.mockResolvedValue({ ...laptop, aportes: [] });
 });
 
 describe('validación de metas', () => {
@@ -147,12 +157,13 @@ describe('MetasPage', () => {
   });
 
   it('oculta el formulario a un LECTOR de espacio familiar', async () => {
-    montar([espacioPersonal, espacioFamiliar]);
+    montar([espacioPersonal, espacioFamiliar], [laptop]);
     await userEvent.selectOptions(await screen.findByLabelText('Espacio'), 'espacio-familiar');
 
     expect(await screen.findByText('Tu rol solo permite consultar las metas')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Nueva meta' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Crear meta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aportar' })).not.toBeInTheDocument();
   });
 
   it('envía cambios de edición y puede pausar una meta', async () => {
@@ -165,5 +176,93 @@ describe('MetasPage', () => {
     await waitFor(() => expect(mocks.editarMeta).toHaveBeenCalledWith('meta-laptop', expect.objectContaining({ nombre: 'Laptop nueva' })));
     await userEvent.click(await screen.findByRole('button', { name: 'Pausar' }));
     await waitFor(() => expect(mocks.editarMeta).toHaveBeenLastCalledWith('meta-laptop', { estado: 'PAUSADA' }));
+  });
+});
+
+describe('aportes', () => {
+  async function abrirFormularioAporte(meta: Meta = laptop) {
+    montar([espacioPersonal], [meta]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Aportar' }));
+    return within(screen.getByRole('form', { name: 'Registrar aporte' }));
+  }
+
+  it.each(['', '0', '-5'])('no llama a la API si el monto es %s', async (monto) => {
+    const formulario = await abrirFormularioAporte();
+    if (monto) await userEvent.type(formulario.getByLabelText('Monto del aporte'), monto);
+    await userEvent.click(formulario.getByRole('button', { name: 'Aportar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El monto debe ser mayor a cero');
+    expect(mocks.registrarAporte).not.toHaveBeenCalled();
+  });
+
+  it('registra $2,500 y actualiza el progreso y el restante sin recargar', async () => {
+    const formulario = await abrirFormularioAporte();
+    await userEvent.type(formulario.getByLabelText('Monto del aporte'), '2500');
+    await userEvent.click(formulario.getByRole('button', { name: 'Aportar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Aporte registrado');
+    expect(screen.getByRole('progressbar', { name: 'Progreso de Laptop' })).toHaveAttribute('aria-valuenow', '25');
+    expect(screen.getByText('25% completado')).toBeInTheDocument();
+    expect(screen.getByText('Te faltan $7,500')).toBeInTheDocument();
+    expect(mocks.registrarAporte).toHaveBeenCalledWith('meta-laptop', {
+      monto: 2500, fechaAporte: hoyMeta(), nota: undefined,
+    });
+    expect(mocks.listarMetas).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('form', { name: 'Registrar aporte' })).not.toBeInTheDocument();
+  });
+
+  it('muestra felicitación y oculta el botón al completar la meta', async () => {
+    mocks.registrarAporte.mockResolvedValueOnce({
+      aporte: { id: 'aporte-final', monto: 10000, fechaAporte: hoyMeta(), nota: null },
+      meta: { ...laptop, aportado: 10000, porcentaje: 100, restante: 0, estado: 'LOGRADA' },
+      lograda: true,
+    });
+    const formulario = await abrirFormularioAporte();
+    await userEvent.type(formulario.getByLabelText('Monto del aporte'), '10000');
+    await userEvent.click(formulario.getByRole('button', { name: 'Aportar' }));
+
+    expect(await screen.findByText('¡Felicidades! Lograste tu meta «Laptop»')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('Lograda')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Progreso de Laptop' })).toHaveAttribute('aria-valuenow', '100');
+    expect(screen.queryByRole('button', { name: 'Aportar' })).not.toBeInTheDocument();
+  });
+
+  it('muestra META_NO_ACTIVA y refresca la lista', async () => {
+    const formulario = await abrirFormularioAporte();
+    mocks.registrarAporte.mockRejectedValue(new ApiError(409, 'META_NO_ACTIVA', 'Solo puedes aportar a metas activas'));
+    mocks.listarMetas.mockResolvedValueOnce([{ ...laptop, estado: 'PAUSADA' }]);
+    await userEvent.type(formulario.getByLabelText('Monto del aporte'), '500');
+    await userEvent.click(formulario.getByRole('button', { name: 'Aportar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Solo puedes aportar a metas activas');
+    expect(await screen.findByText('Pausada')).toBeInTheDocument();
+    expect(mocks.listarMetas).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra el historial en orden de fecha más reciente a más antigua', async () => {
+    const aportes: Aporte[] = [
+      { id: 'aporte-reciente', monto: 700, fechaAporte: '2026-11-15', nota: 'Reciente' },
+      { id: 'aporte-anterior', monto: 500, fechaAporte: '2026-11-12', nota: null },
+    ];
+    mocks.obtenerMeta.mockResolvedValueOnce({ ...laptop, aportes });
+    montar([espacioPersonal], [laptop]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver aportes' }));
+
+    const historial = await screen.findByRole('region', { name: 'Historial de aportes de Laptop' });
+    expect(mocks.obtenerMeta).toHaveBeenCalledWith('meta-laptop');
+    const filas = within(historial).getAllByRole('listitem');
+    expect(filas).toHaveLength(2);
+    expect(filas.map((fila) => fila.querySelector('time')?.getAttribute('datetime')))
+      .toEqual(['2026-11-15', '2026-11-12']);
+    expect(within(historial).getByText('Reciente')).toBeInTheDocument();
+  });
+
+  it.each(['', '0', '-2'])('valida aporte vacío/cero/negativo (%s) en el esquema', (monto) => {
+    const resultado = aporteSchema.safeParse({ monto, fechaAporte: hoyMeta(), nota: '' });
+    expect(resultado.success).toBe(false);
+    if (!resultado.success) {
+      expect(resultado.error.issues.find((issue) => issue.path[0] === 'monto')?.message)
+        .toBe('El monto debe ser mayor a cero');
+    }
   });
 });

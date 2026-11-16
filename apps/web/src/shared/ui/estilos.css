@@ -74,6 +74,20 @@ a:hover, .enlace:hover { text-decoration: underline; }
 
 .campo select { width: 100%; padding: .75rem .85rem; font-size: 1rem; border: 1px solid var(--linea); border-radius: 10px; background: #fff; color: var(--tinta); }
 .campo select:focus { border-color: var(--oro); }
+.familia__formulario { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(150px, .7fr) auto; align-items: start; gap: .75rem; }
+.familia__formulario .campo { margin: 0; }
+.familia__formulario .boton { width: auto; margin-top: 1.65rem; }
+.familia__invitaciones li { align-items: center; gap: .75rem; }
+.familia__invitaciones li .boton { width: auto; }
+.familia__detalle { display: block; color: var(--muted); font-size: .85rem; margin-top: .2rem; }
+.familia__miembros li { gap: .75rem; }
+.invitacion__acciones { display: grid; gap: .75rem; }
+.invitacion__acciones .boton { text-align: center; }
+@media (max-width: 600px) {
+  .familia__formulario { grid-template-columns: 1fr; }
+  .familia__formulario .boton { width: 100%; margin-top: 0; }
+  .familia__invitaciones li { align-items: flex-start; }
+}
 .campo input[type="month"], .campo input[type="number"] { width: 100%; padding: .75rem .85rem; font-size: 1rem; border: 1px solid var(--linea); border-radius: 10px; background: #fff; color: var(--tinta); }
 .campo input[type="month"]:focus, .campo input[type="number"]:focus { border-color: var(--oro); }
 .campo input:disabled { background: #f3f5f5; color: var(--muted); }
@@ -126,4 +140,11 @@ a:hover, .enlace:hover { text-decoration: underline; }
 .metas__edicion { width: 100%; }
 .metas__edicion .metas__formulario-acciones { grid-column: 1 / -1; gap: .6rem; }
 .metas__edicion .metas__formulario-acciones .boton { width: auto; }
+.metas__formulario-aporte { margin-top: 1rem; padding: 1rem; border-radius: 10px; background: var(--suave); }
+.metas__formulario-aporte .metas__formulario-acciones { grid-column: 1 / -1; margin: 0; }
+.meta__historial { margin-top: .8rem; padding: .8rem; border-radius: 10px; background: var(--suave); }
+.meta__historial ul { list-style: none; margin: 0; padding: 0; }
+.meta__historial li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .55rem 0; border-bottom: 1px solid var(--linea); }
+.meta__historial li:last-child { border-bottom: 0; }
+.meta__historial time { color: var(--muted); }
 @media (max-width: 520px) { .meta__montos, .meta__progreso { align-items: flex-start; flex-direction: column; } .meta__encabezado { align-items: flex-start; } }

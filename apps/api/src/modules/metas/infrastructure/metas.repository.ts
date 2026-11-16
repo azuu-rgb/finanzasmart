@@ -22,6 +22,20 @@ export interface MetaRow {
   restante: string | number;
 }
 
+export interface MetaAporteLock {
+  id: string;
+  espacio_id: string;
+  monto_objetivo: string | number;
+  estado: MetaRow['estado'];
+}
+
+export interface AporteRow {
+  id: string;
+  monto: string | number;
+  fecha_aporte: string;
+  nota: string | null;
+}
+
 @Injectable()
 export class MetasRepository {
   constructor(private readonly db: DatabaseService) {}
@@ -69,6 +83,69 @@ export class MetasRepository {
       [id],
     );
     return r.rows[0];
+  }
+
+  async bloquearParaAporte(db: Db, id: string): Promise<{ meta?: MetaAporteLock; estabaBloqueada: boolean }> {
+    await db.query('SAVEPOINT bloquear_meta_aporte');
+    try {
+      const resultado = await db.query(
+        `SELECT id, espacio_id, monto_objetivo, estado
+           FROM meta_ahorro
+          WHERE id = $1 AND eliminada_en IS NULL
+          FOR UPDATE NOWAIT`,
+        [id],
+      );
+      await db.query('RELEASE SAVEPOINT bloquear_meta_aporte');
+      return { meta: resultado.rows[0], estabaBloqueada: false };
+    } catch (error) {
+      if (!esBloqueoEnUso(error)) throw error;
+      await db.query('ROLLBACK TO SAVEPOINT bloquear_meta_aporte');
+      const resultado = await db.query(
+        `SELECT id, espacio_id, monto_objetivo, estado
+           FROM meta_ahorro
+          WHERE id = $1 AND eliminada_en IS NULL
+          FOR UPDATE`,
+        [id],
+      );
+      await db.query('RELEASE SAVEPOINT bloquear_meta_aporte');
+      return { meta: resultado.rows[0], estabaBloqueada: true };
+    }
+  }
+
+  async registrarAporte(db: Db, datos: {
+    metaId: string;
+    monto: number;
+    fechaAporte: string;
+    nota?: string;
+    usuarioId: string;
+  }): Promise<AporteRow> {
+    const r = await db.query(
+      `INSERT INTO aporte_meta (meta_id, monto, fecha_aporte, registrado_por, nota)
+       VALUES ($1, $2, $3::date, $4, $5)
+       RETURNING id, monto, to_char(fecha_aporte, 'YYYY-MM-DD') AS fecha_aporte, nota`,
+      [datos.metaId, datos.monto, datos.fechaAporte, datos.usuarioId, datos.nota ?? null],
+    );
+    return r.rows[0];
+  }
+
+  async listarAportes(db: Pick<Db, 'query'>, metaId: string): Promise<AporteRow[]> {
+    const r = await db.query(
+      `SELECT id, monto, to_char(fecha_aporte, 'YYYY-MM-DD') AS fecha_aporte, nota
+         FROM aporte_meta
+        WHERE meta_id = $1 AND anulado_en IS NULL
+        ORDER BY fecha_aporte DESC, creado_en DESC, id DESC`,
+      [metaId],
+    );
+    return r.rows;
+  }
+
+  async marcarLograda(db: Db, id: string): Promise<void> {
+    await db.query(
+      `UPDATE meta_ahorro
+          SET estado = 'LOGRADA', lograda_en = now()
+        WHERE id = $1 AND estado = 'ACTIVA'`,
+      [id],
+    );
   }
 
   async nombreDuplicado(db: Pick<Db, 'query'>, espacioId: string, nombre: string, excluirId?: string): Promise<boolean> {
@@ -128,4 +205,8 @@ export class MetasRepository {
       ],
     );
   }
+}
+
+function esBloqueoEnUso(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === '55P03';
 }

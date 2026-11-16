@@ -7,6 +7,10 @@ import { ENV } from '../db/database.service';
 /** Puerto de salida de correo: los servicios dependen de esta clase abstracta, no de nodemailer. */
 export abstract class Mailer {
   abstract enviarCodigoVerificacion(para: string, nombre: string, codigo: string, minutos: number): Promise<void>;
+  abstract enviarInvitacion(
+    para: string,
+    d: { invitador: string; familia: string; rol: string; enlace: string; dias: number },
+  ): Promise<void>;
 }
 
 /** Opciones de nodemailer: sin credenciales (Mailpit local) no se usa TLS; con credenciales se exige TLS (465 directo o STARTTLS en 587). */
@@ -39,6 +43,21 @@ export class SmtpMailer extends Mailer {
     });
     this.log.log(`Código de verificación enviado a ${para.replace(/(.).+(@.+)/, '$1***$2')}`);
   }
+
+  async enviarInvitacion(
+    para: string,
+    d: { invitador: string; familia: string; rol: string; enlace: string; dias: number },
+  ) {
+    const enlaceHtml = escapar(d.enlace);
+    await this.transport.sendMail({
+      from: this.from,
+      to: para,
+      subject: `Invitación a la familia ${d.familia} en FinanzasSmart`,
+      text: `Hola,\n\n${d.invitador} te invita a unirte a la familia ${d.familia} en FinanzasSmart con el rol ${d.rol}.\n\nAcepta la invitación en este enlace:\n${d.enlace}\n\nLa invitación vence en ${d.dias} días.\n\nFinanzasSmart`,
+      html: `<p>Hola,</p><p><b>${escapar(d.invitador)}</b> te invita a unirte a la familia <b>${escapar(d.familia)}</b> en FinanzasSmart con el rol <b>${escapar(d.rol)}</b>.</p><p><a href="${enlaceHtml}">Aceptar invitación</a></p><p>La invitación vence en ${d.dias} días.</p>`,
+    });
+    this.log.log(`Invitación enviada a ${para.replace(/(.).+(@.+)/, '$1***$2')}`);
+  }
 }
 
 function escapar(s: string) {
@@ -51,5 +70,12 @@ export class ConsoleMailer extends Mailer {
   private readonly log = new Logger('CorreoDeDesarrollo');
   async enviarCodigoVerificacion(para: string, _nombre: string, codigo: string, minutos: number) {
     this.log.warn(`CODIGO para ${para}: ${codigo} (vence en ${minutos} min)`);
+  }
+
+  async enviarInvitacion(
+    para: string,
+    d: { invitador: string; familia: string; rol: string; enlace: string; dias: number },
+  ) {
+    this.log.warn(`Invitación para ${para} a ${d.familia}, rol ${d.rol}, enviada por ${d.invitador} (vigencia ${d.dias} días; enlace no registrado)`);
   }
 }

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard, UsuarioId } from '../../auth/presentation/jwt-auth.guard';
-import { ActualizarMetaDto, CrearMetaDto, MetasQueryDto } from '../application/dto';
+import { ActualizarMetaDto, CrearMetaDto, MetasQueryDto, RegistrarAporteMetaDto } from '../application/dto';
 import { MetasService } from '../application/metas.service';
 
 @Controller('metas')
@@ -11,6 +11,20 @@ export class MetasController {
   @Get()
   listar(@UsuarioId() usuarioId: string, @Query() query: MetasQueryDto) {
     return this.metas.listar(usuarioId, query);
+  }
+
+  @Get(':id')
+  detalle(@UsuarioId() usuarioId: string, @Param('id') id: string) {
+    return this.metas.detalle(usuarioId, id);
+  }
+
+  @Post(':id/aportes')
+  registrarAporte(
+    @UsuarioId() usuarioId: string,
+    @Param('id') id: string,
+    @Body() dto: RegistrarAporteMetaDto,
+  ) {
+    return this.metas.registrarAporte(usuarioId, id, dto);
   }
 
   @Post()

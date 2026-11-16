@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../../common/db/database.service';
 import { ErrorNegocio } from '../../auth/application/errores';
-import { ActualizarMetaDto, CrearMetaDto, MetasQueryDto } from './dto';
+import { ActualizarMetaDto, CrearMetaDto, MetasQueryDto, RegistrarAporteMetaDto } from './dto';
 import { MetaRow, MetasRepository } from '../infrastructure/metas.repository';
 
 const errorEspacio = () => new ErrorNegocio(HttpStatus.NOT_FOUND, 'ESPACIO_NO_ENCONTRADO', 'No encontramos el espacio');
@@ -9,6 +9,7 @@ const errorMeta = () => new ErrorNegocio(HttpStatus.NOT_FOUND, 'META_NO_ENCONTRA
 const errorPermiso = () => new ErrorNegocio(HttpStatus.FORBIDDEN, 'SIN_PERMISO', 'No tienes permiso para gestionar metas en este espacio');
 const errorDuplicada = () => new ErrorNegocio(HttpStatus.CONFLICT, 'META_DUPLICADA', 'Ya tienes una meta con ese nombre');
 const errorCerrada = () => new ErrorNegocio(HttpStatus.CONFLICT, 'META_CERRADA', 'No se puede editar una meta cancelada o lograda');
+const errorNoActiva = () => new ErrorNegocio(HttpStatus.CONFLICT, 'META_NO_ACTIVA', 'Solo puedes aportar a metas activas');
 
 function esIndiceUnicoMeta(error: unknown): boolean {
   return typeof error === 'object' && error !== null
@@ -49,6 +50,68 @@ export class MetasService {
   async listar(usuarioId: string, query: MetasQueryDto) {
     await this.verificarAcceso(usuarioId, query.espacioId);
     return (await this.repo.listar(query.espacioId)).map(presentar);
+  }
+
+  async detalle(usuarioId: string, id: string) {
+    const meta = await this.repo.obtener(this.db.pool, id);
+    if (!meta) throw errorMeta();
+    const espacio = await this.repo.espacioAccesible(usuarioId, meta.espacio_id);
+    if (!espacio) throw errorMeta();
+    return {
+      ...presentar(meta),
+      aportes: (await this.repo.listarAportes(this.db.pool, id)).map((aporte) => ({
+        id: aporte.id,
+        monto: Number(aporte.monto),
+        fechaAporte: aporte.fecha_aporte,
+        nota: aporte.nota,
+      })),
+    };
+  }
+
+  async registrarAporte(usuarioId: string, id: string, dto: RegistrarAporteMetaDto) {
+    const monto = dto.monto;
+    this.validarMontoAporte(monto);
+    const fechaAporte = dto.fechaAporte ?? fechaHoyMexico();
+    this.validarFechaAporte(fechaAporte);
+
+    return this.db.tx(async (db) => {
+      const { meta, estabaBloqueada } = await this.repo.bloquearParaAporte(db, id);
+      if (!meta) throw errorMeta();
+      const espacio = await this.repo.espacioAccesible(usuarioId, meta.espacio_id, db);
+      if (!espacio) throw errorMeta();
+      this.verificarPermiso(espacio.puedeGestionar);
+      if (meta.estado !== 'ACTIVA' && !(estabaBloqueada && meta.estado === 'LOGRADA')) {
+        throw errorNoActiva();
+      }
+
+      const aporte = await this.repo.registrarAporte(db, {
+        metaId: id,
+        monto,
+        fechaAporte,
+        nota: dto.nota,
+        usuarioId,
+      });
+      let actualizada = await this.repo.obtener(db, id);
+      if (!actualizada) throw errorMeta();
+
+      const lograda = Number(actualizada.aportado) >= Number(actualizada.monto_objetivo);
+      if (lograda && actualizada.estado !== 'LOGRADA') {
+        await this.repo.marcarLograda(db, id);
+        actualizada = await this.repo.obtener(db, id);
+        if (!actualizada) throw errorMeta();
+      }
+
+      return {
+        aporte: {
+          id: aporte.id,
+          monto: Number(aporte.monto),
+          fechaAporte: aporte.fecha_aporte,
+          nota: aporte.nota,
+        },
+        meta: presentar(actualizada),
+        lograda,
+      };
+    }, usuarioId);
   }
 
   async crear(usuarioId: string, dto: CrearMetaDto) {
@@ -154,6 +217,23 @@ export class MetasService {
       && new Date(`${fecha}T00:00:00Z`).toISOString().slice(0, 10) === fecha;
     if (!formatoValido || fecha <= fechaHoyMexico()) {
       throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'FECHA_LIMITE_INVALIDA', 'La fecha límite debe ser futura');
+    }
+  }
+
+  private validarMontoAporte(monto: unknown): asserts monto is number {
+    if (typeof monto !== 'number' || !Number.isFinite(monto) || monto <= 0
+      || monto > 999999999999.99 || Math.round(monto * 100) / 100 !== monto) {
+      throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'MONTO_APORTE_INVALIDO', 'El monto debe ser mayor a cero');
+    }
+  }
+
+  private validarFechaAporte(fecha: unknown): asserts fecha is string {
+    const formatoValido = typeof fecha === 'string'
+      && /^\d{4}-\d{2}-\d{2}$/.test(fecha)
+      && !Number.isNaN(Date.parse(`${fecha}T00:00:00Z`))
+      && new Date(`${fecha}T00:00:00Z`).toISOString().slice(0, 10) === fecha;
+    if (!formatoValido || typeof fecha !== 'string' || fecha > fechaHoyMexico()) {
+      throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'FECHA_APORTE_INVALIDA', 'La fecha del aporte no puede ser futura');
     }
   }
 }
