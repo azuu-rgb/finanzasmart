@@ -41,3 +41,13 @@ Decisiones: el access token (JWT, 15 min) viaja en el cuerpo y vive en memoria d
 | `PATCH /presupuestos/:id` | Actualiza el límite, umbral o estado de un presupuesto |
 
 El dueño administra su espacio personal. En espacios familiares solo pueden crear o modificar presupuestos los miembros cuyo rol tenga `PRESUPUESTO_GESTIONAR`. La migración `0004` y la creación de espacios siembran las categorías predeterminadas de gasto e ingreso; los cambios de presupuestos se auditan mediante el trigger de base de datos.
+
+## Módulo `metas` (HU P1-05)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /metas?espacioId=<uuid>` | Lista metas no eliminadas con aportaciones y progreso |
+| `POST /metas` | Crea una meta de ahorro con fecha límite futura |
+| `PATCH /metas/:id` | Actualiza una meta activa o pausada; metas canceladas o logradas son de solo lectura |
+
+Todos los miembros activos del espacio pueden consultar sus metas. En espacios familiares pueden crearlas y editarlas los roles con `META_GESTIONAR` (ADMIN y EDITOR); el dueño siempre puede gestionar su espacio personal. La auditoría se registra mediante el trigger de base de datos.
