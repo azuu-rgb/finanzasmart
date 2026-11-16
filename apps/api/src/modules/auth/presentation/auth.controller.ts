@@ -53,7 +53,7 @@ export class AuthController {
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.auth.cerrarSesion(req.cookies?.[COOKIE], this.meta(req));
-    res.clearCookie(COOKIE, { path: '/auth' });
+    res.clearCookie(COOKIE, { path: this.env.cookiePath });
   }
 
   @Get('yo')
@@ -69,7 +69,7 @@ export class AuthController {
   /** El refresh token viaja solo en cookie httpOnly; el access token en el cuerpo (se guarda en memoria del cliente). */
   private responder(res: Response, s: SesionEmitida, extra: Record<string, unknown> = {}) {
     res.cookie(COOKIE, s.refreshToken, {
-      httpOnly: true, secure: this.env.cookieSecure, sameSite: 'strict', path: '/auth', maxAge: REFRESH_TTL_DIAS * 86_400_000,
+      httpOnly: true, secure: this.env.cookieSecure, sameSite: 'strict', path: this.env.cookiePath, maxAge: REFRESH_TTL_DIAS * 86_400_000,
     });
     return { accessToken: s.accessToken, expiresIn: s.expiresIn, usuario: s.usuario, ...extra };
   }
