@@ -1,11 +1,18 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createTransport, Transporter } from 'nodemailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { Env } from '../../config/env';
 import { ENV } from '../db/database.service';
 
 /** Puerto de salida de correo: los servicios dependen de esta clase abstracta, no de nodemailer. */
 export abstract class Mailer {
   abstract enviarCodigoVerificacion(para: string, nombre: string, codigo: string, minutos: number): Promise<void>;
+}
+
+/** Opciones de nodemailer: sin credenciales (Mailpit local) no se usa TLS; con credenciales se exige TLS (465 directo o STARTTLS en 587). */
+export function opcionesSmtp(smtp: Env['smtp']): SMTPTransport.Options {
+  if (!smtp.user) return { host: smtp.host, port: smtp.port, secure: false, ignoreTLS: true };
+  return { host: smtp.host, port: smtp.port, secure: smtp.port === 465, requireTLS: smtp.port !== 465, auth: { user: smtp.user, pass: smtp.pass ?? '' }, connectionTimeout: 15_000 };
 }
 
 @Injectable()
@@ -15,8 +22,11 @@ export class SmtpMailer extends Mailer {
   private readonly from: string;
   constructor(@Inject(ENV) env: Env) {
     super();
-    this.transport = createTransport({ host: env.smtp.host, port: env.smtp.port, secure: false, ignoreTLS: true });
+    this.transport = createTransport(opcionesSmtp(env.smtp));
     this.from = env.smtp.from;
+    if (env.smtp.user) // aviso temprano si las credenciales están mal, sin tumbar el arranque
+      this.transport.verify().then(() => this.log.log(`SMTP listo (${env.smtp.host}:${env.smtp.port})`),
+        (e) => this.log.error(`No se pudo autenticar con el servidor SMTP: ${e.message}`));
   }
 
   async enviarCodigoVerificacion(para: string, nombre: string, codigo: string, minutos: number) {
