@@ -8,6 +8,7 @@ const VerificarPage = lazy(() => import('../features/auth/pages/VerificarPage'))
 const InicioPage = lazy(() => import('../features/auth/pages/InicioPage'));
 const PerfilPage = lazy(() => import('../features/perfil/PerfilPage'));
 const PresupuestosPage = lazy(() => import('../features/presupuestos/PresupuestosPage'));
+const MetasPage = lazy(() => import('../features/metas/MetasPage'));
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/inicio" element={<InicioPage />} />
           <Route path="/perfil" element={<PerfilPage />} />
           <Route path="/presupuestos" element={<PresupuestosPage />} />
+          <Route path="/metas" element={<MetasPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/inicio" replace />} />
       </Routes>

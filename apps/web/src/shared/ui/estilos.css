@@ -100,3 +100,30 @@ a:hover, .enlace:hover { text-decoration: underline; }
 .presupuesto__barra--error span { background: var(--error); }
 .presupuesto__pie { color: var(--muted); font-size: .85rem; }
 @media (max-width: 520px) { .presupuesto__encabezado { align-items: flex-start; flex-direction: column; } .presupuesto__resumen { width: 100%; } }
+.metas__filtros .campo { margin: 0; max-width: 340px; }
+.metas__formulario, .metas__edicion { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; gap: .75rem; }
+.metas__formulario .campo, .metas__edicion .campo { margin: 0; }
+.metas__formulario-acciones { display: flex; align-items: center; margin-bottom: 1rem; }
+.metas__formulario-acciones .boton { margin: 0; }
+.lista-metas { margin: 0; }
+.lista-metas .meta { display: block; padding: 1.1rem 0; }
+.meta__encabezado, .meta__montos, .meta__progreso { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.meta__encabezado h3 { margin: 0; font-size: 1.05rem; }
+.meta__encabezado .muted { margin: .25rem 0 0; }
+.meta__montos { margin-top: .8rem; color: var(--tinta); font-size: .92rem; }
+.meta__fecha { margin: .45rem 0; color: var(--muted); font-size: .9rem; }
+.meta__estado { white-space: nowrap; }
+.meta__estado--activa { background: #e8f5ee; color: #14573a; }
+.meta__estado--pausada { background: #fbf6ec; color: var(--oro-txt); }
+.meta__estado--lograda { background: #e8f5ee; color: #14573a; }
+.meta__estado--cancelada { background: #fdecea; color: #7a1b15; }
+.meta__barra { height: 12px; margin: .65rem 0 .4rem; overflow: hidden; border-radius: 999px; background: #e6eaea; }
+.meta__barra span { display: block; height: 100%; border-radius: inherit; background: var(--oro); transition: width .2s ease; }
+.meta__barra--lograda span { background: var(--exito); }
+.meta__progreso { color: var(--muted); font-size: .85rem; }
+.meta__acciones { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .9rem; }
+.meta__acciones .boton { width: auto; padding: .6rem .85rem; font-size: .9rem; }
+.metas__edicion { width: 100%; }
+.metas__edicion .metas__formulario-acciones { grid-column: 1 / -1; gap: .6rem; }
+.metas__edicion .metas__formulario-acciones .boton { width: auto; }
+@media (max-width: 520px) { .meta__montos, .meta__progreso { align-items: flex-start; flex-direction: column; } .meta__encabezado { align-items: flex-start; } }
