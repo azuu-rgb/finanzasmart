@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
@@ -197,6 +197,7 @@ function FormularioEdicion({
 
 export default function MetasPage() {
   const { contexto } = useAuth();
+  const [parametros] = useSearchParams();
   const espacios = contexto?.espacios ?? [];
   const tienePersonalYFamiliar = espacios.some((espacio) => espacio.tipo === 'PERSONAL')
     && espacios.some((espacio) => espacio.tipo === 'FAMILIAR');
@@ -204,6 +205,7 @@ export default function MetasPage() {
     () => espacios.find((espacio) => espacio.tipo === 'PERSONAL')?.id ?? espacios[0]?.id ?? '',
   );
   const [metas, setMetas] = useState<Meta[]>([]);
+  const [metaReporteId, setMetaReporteId] = useState('');
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null);
@@ -241,6 +243,14 @@ export default function MetasPage() {
       setCargando(false);
     }
   }, [espacioId]);
+
+  useEffect(() => {
+    const espacioSolicitado = parametros.get('espacioId');
+    if (espacioSolicitado && espacios.some((item) => item.id === espacioSolicitado)) {
+      setEspacioId(espacioSolicitado);
+    }
+    setMetaReporteId(parametros.get('meta') ?? '');
+  }, [parametros, espacios]);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -331,19 +341,31 @@ export default function MetasPage() {
         </div>
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido metas">
-        {tienePersonalYFamiliar ? (
-          <section className="panel metas__filtros">
-            <div className="campo">
-              <label htmlFor="espacio">Espacio</label>
-              <select id="espacio" value={espacioId} onChange={(evento) => {
-                setEspacioId(evento.target.value);
-                setEditandoId(null);
-              }}>
-                {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
-              </select>
-            </div>
-          </section>
-        ) : null}
+        <section className="panel metas__filtros">
+          {tienePersonalYFamiliar ? <div className="campo">
+            <label htmlFor="espacio">Espacio</label>
+            <select id="espacio" value={espacioId} onChange={(evento) => {
+              setEspacioId(evento.target.value);
+              setEditandoId(null);
+              setMetaReporteId('');
+            }}>
+              {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
+            </select>
+          </div> : null}
+          <div className="campo metas__selector-reporte">
+            <label htmlFor="meta-reporte">Meta para el reporte</label>
+            <select id="meta-reporte" value={metaReporteId} onChange={(evento) => setMetaReporteId(evento.target.value)}>
+              <option value="">Todas las metas</option>
+              {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
+            </select>
+          </div>
+          <Link className="boton metas__ver-reportes" to={`/metas/reportes?${new URLSearchParams({
+            espacioId,
+            ...(metaReporteId ? { meta: metaReporteId } : {}),
+          })}`}>
+            Ver reportes
+          </Link>
+        </section>
 
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {soloConsulta ? <Alerta tipo="info">Tu rol solo permite consultar las metas</Alerta> : null}

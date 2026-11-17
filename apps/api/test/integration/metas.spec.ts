@@ -354,6 +354,91 @@ describe('P1-06 · Aportes a metas', () => {
     expect(respuesta.body.codigo).toBe('SIN_PERMISO');
   });
 
+  it('genera reportes con filtros, integrantes y eventos paginados para miembros de solo lectura', async () => {
+    const propietario = await usuarioActivo(c);
+    const usuarioId = propietario.verificacion.body.usuario.id as string;
+    const token = propietario.verificacion.body.accessToken as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const meta = await crearMeta(token, espacioId, 'Meta reporte');
+    await insertarAporte(meta.body.id, usuarioId, 100, fechaMexico(-3));
+    await insertarAporte(meta.body.id, usuarioId, 200, fechaMexico(-1));
+
+    const consulta = (limite: number, extra = '') =>
+      c.http.get(`/metas/reportes?espacioId=${espacioId}&limite=${limite}${extra}`)
+        .set(bearer(token));
+    const pagina = await consulta(1).expect(200);
+    expect(pagina.body).toHaveLength(1);
+    expect(pagina.body[0]).toMatchObject({
+      meta: { id: meta.body.id, nombre: 'Meta reporte' },
+      resumen: { totalAportado: 300, aportesRealizados: 2, promedioPorAporte: 150 },
+      eventosTotal: 3,
+    });
+    expect(pagina.body[0].eventos).toHaveLength(1);
+    expect(pagina.body[0].eventos[0].tipo).toBe('CREADA');
+
+    const paginaCompleta = await consulta(20, `&metaId=${meta.body.id}`).expect(200);
+    expect(paginaCompleta.body[0].eventos.map((evento: { tipo: string }) => evento.tipo))
+      .toEqual(['CREADA', 'APORTE', 'APORTE']);
+    expect(paginaCompleta.body[0].eventos[1]).toMatchObject({
+      monto: 200, integrante: 'Ana Pérez López', acumuladoDespues: 300,
+    });
+    const filtrada = await consulta(20, `&desde=${fechaMexico(-2)}&hasta=${fechaMexico(-1)}`).expect(200);
+    expect(filtrada.body[0].resumen).toMatchObject({ totalAportado: 200, aportesRealizados: 1 });
+    expect(filtrada.body[0].eventos.some((evento: { tipo: string }) => evento.tipo === 'CREADA')).toBe(false);
+    await c.http.get(`/metas/reportes?espacioId=${espacioId}&estado=LOGRADAS`)
+      .set(bearer(token)).expect(200).then((respuesta) => expect(respuesta.body).toHaveLength(0));
+    await c.http.get(`/metas/reportes?espacioId=${espacioId}&desde=2026-11-20&hasta=2026-11-18`)
+      .set(bearer(token)).expect(400);
+  });
+
+  it('incluye en la bitácora la modificación del objetivo y el evento de meta lograda', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const token = verificacion.body.accessToken as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const meta = await crearMeta(token, espacioId, 'Historial de cambios', 1000);
+    await c.http.patch(`/metas/${meta.body.id}`).set(bearer(token))
+      .send({ montoObjetivo: 100, fechaLimite: fechaMexico(45) }).expect(200);
+    await c.http.post(`/metas/${meta.body.id}/aportes`).set(bearer(token))
+      .send({ monto: 100 }).expect(201);
+
+    const respuesta = await c.http.get(`/metas/reportes?espacioId=${espacioId}&metaId=${meta.body.id}`)
+      .set(bearer(token)).expect(200);
+    const eventos = respuesta.body[0].eventos as { tipo: string; cambios: string[] }[];
+    expect(eventos.some((evento) => evento.tipo === 'ACTUALIZADA'
+      && evento.cambios.includes('monto_objetivo') && evento.cambios.includes('fecha_limite'))).toBe(true);
+    expect(eventos.some((evento) => evento.tipo === 'LOGRADA')).toBe(true);
+  });
+
+  it('no permite consultar el reporte de un espacio ajeno y sí lo permite a un LECTOR familiar', async () => {
+    const propietario = await usuarioActivo(c);
+    const otro = await usuarioActivo(c);
+    const espacioId = await espacioPersonal(propietario.verificacion.body.usuario.id as string);
+    const meta = await crearMeta(propietario.verificacion.body.accessToken, espacioId, 'Reporte privado');
+    const ajeno = await c.http.get(`/metas/reportes?espacioId=${espacioId}&metaId=${meta.body.id}`)
+      .set(bearer(otro.verificacion.body.accessToken)).expect(404);
+    expect(ajeno.body.codigo).toBe('ESPACIO_NO_ENCONTRADO');
+
+    const admin = await usuarioActivo(c, { plan: 'FAMILIAR' });
+    const espacioFamiliar = admin.verificacion.body.contexto.espacios
+      .find((espacio: { tipo: string }) => espacio.tipo === 'FAMILIAR');
+    const metaFamiliar = await crearMeta(admin.verificacion.body.accessToken, espacioFamiliar.id, 'Reporte familiar');
+    const lector = await usuarioActivo(c, { plan: 'FAMILIAR', codigoFamilia: espacioFamiliar.codigo_familia });
+    await c.pool.query(
+      `UPDATE miembro_familia SET rol_codigo='LECTOR'
+        WHERE familia_id=(SELECT familia_id FROM espacio_financiero WHERE id=$1) AND usuario_id=$2`,
+      [espacioFamiliar.id, lector.verificacion.body.usuario.id],
+    );
+    const reporte = await c.http.get(`/metas/reportes?espacioId=${espacioFamiliar.id}`)
+      .set(bearer(lector.verificacion.body.accessToken)).expect(200);
+    expect(reporte.body).toHaveLength(1);
+    expect(reporte.body[0]).toMatchObject({
+      meta: { id: metaFamiliar.body.id, nombre: 'Reporte familiar' },
+      resumen: { totalAportado: 0, aportesRealizados: 0, promedioPorAporte: null },
+    });
+    expect(reporte.body[0].eventos.map((evento: { tipo: string }) => evento.tipo)).toEqual(['CREADA']);
+  });
+
   it('serializa aportes simultáneos y marca la meta lograda una sola vez', async () => {
     const { verificacion } = await usuarioActivo(c);
     const usuarioId = verificacion.body.usuario.id as string;

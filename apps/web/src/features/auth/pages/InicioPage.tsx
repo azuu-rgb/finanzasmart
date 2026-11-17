@@ -105,10 +105,6 @@ export default function InicioPage() {
   const alertaPresupuesto = activos
     .filter((p) => p.porcentajeConsumo >= 80)
     .sort((a, b) => b.porcentajeConsumo - a.porcentajeConsumo)[0];
-  const mesLegible = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${periodo}-01T12:00:00Z`));
-  const mesCapitalizado = mesLegible.charAt(0).toLocaleUpperCase('es-MX') + mesLegible.slice(1);
-
   if (!contexto) return null;
   return (
     <div className="aplicacion-movil">
@@ -117,10 +113,11 @@ export default function InicioPage() {
         titulo={`${estado.bienvenida ? '¡Bienvenida' : 'Hola'}, ${contexto.usuario.nombres}`}
         acciones={(
           <div className="inicio__controles">
-            <label className="inicio__mes">
-              <span>{mesCapitalizado}</span><span className="inicio__mes-flecha" aria-hidden="true">⌄</span>
-              <input aria-label="Seleccionar mes" type="month" value={periodo} onChange={(evento) => setPeriodo(evento.target.value)} />
-            </label>
+            <div className="campo inicio__mes">
+              <label htmlFor="mes-inicio">Mes</label>
+              <input id="mes-inicio" aria-label="Seleccionar mes" type="month" value={periodo}
+                onChange={(evento) => setPeriodo(evento.target.value)} />
+            </div>
             <MenuPerfil salir={salir} />
           </div>
         )}

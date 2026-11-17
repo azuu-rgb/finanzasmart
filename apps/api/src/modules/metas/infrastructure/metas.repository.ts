@@ -36,6 +36,24 @@ export interface AporteRow {
   nota: string | null;
 }
 
+export interface ReporteMetaRow extends MetaRow {
+  creada_en: string;
+  total_aportado: string | number;
+  cantidad_aportes: string | number;
+  promedio_aporte: string | number | null;
+  ultimo_aporte: string | null;
+  eventos_total: string | number;
+  evento_id: string | null;
+  evento_tipo: 'APORTE' | 'CREADA' | 'ACTUALIZADA' | 'LOGRADA' | null;
+  evento_fecha: string | null;
+  evento_monto: string | number | null;
+  integrante: string | null;
+  acumulado_despues: string | number | null;
+  datos_antes: Record<string, unknown> | null;
+  datos_despues: Record<string, unknown> | null;
+  serie_aportes: { fecha: string; acumulado: number }[] | null;
+}
+
 @Injectable()
 export class MetasRepository {
   constructor(private readonly db: DatabaseService) {}
@@ -68,6 +86,113 @@ export class MetasRepository {
         ORDER BY CASE WHEN g.estado = 'ACTIVA' THEN 0 ELSE 1 END,
                  g.fecha_limite ASC NULLS LAST, g.creada_en ASC`,
       [espacioId],
+    );
+    return r.rows;
+  }
+
+  async reportes(espacioId: string, opciones: {
+    metaId?: string;
+    desde?: string;
+    hasta?: string;
+    estado: 'ACTIVAS' | 'LOGRADAS' | 'TODAS';
+    limite: number;
+  }): Promise<ReporteMetaRow[]> {
+    const r = await this.db.pool.query(
+      `WITH metas AS (
+         SELECT g.id, g.espacio_id, g.nombre, g.descripcion, g.monto_objetivo, g.moneda_codigo,
+                to_char(g.fecha_limite, 'YYYY-MM-DD') AS fecha_limite,
+                g.fecha_limite AS fecha_limite_orden,
+                to_char(g.creada_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS creada_en,
+                g.estado, v.aportado, v.porcentaje, v.restante
+           FROM meta_ahorro g
+           JOIN v_progreso_meta v ON v.meta_id = g.id
+          WHERE g.espacio_id = $1 AND g.eliminada_en IS NULL
+            AND ($2::uuid IS NULL OR g.id = $2::uuid)
+            AND ($5::text = 'TODAS'
+              OR ($5::text = 'ACTIVAS' AND g.estado = 'ACTIVA')
+              OR ($5::text = 'LOGRADAS' AND g.estado = 'LOGRADA'))
+       ),
+       aportes_base AS (
+         SELECT a.meta_id, a.id::text AS evento_id, 'APORTE'::text AS evento_tipo,
+                to_char(a.fecha_aporte, 'YYYY-MM-DD') AS evento_fecha,
+                a.fecha_aporte::timestamp AS orden_fecha, a.monto AS evento_monto,
+                concat_ws(' ', p.nombres, p.apellidos) AS integrante,
+                a.registrado_por, a.creado_en, a.nota,
+                SUM(a.monto) OVER (
+                  PARTITION BY a.meta_id ORDER BY a.fecha_aporte, a.creado_en, a.id
+                  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                ) AS acumulado_despues
+           FROM aporte_meta a
+           JOIN metas m ON m.id = a.meta_id
+           LEFT JOIN perfil_usuario p ON p.usuario_id = a.registrado_por
+          WHERE a.anulado_en IS NULL
+       ),
+       aportes_filtrados AS (
+         SELECT a.*
+           FROM aportes_base a
+          WHERE ($3::date IS NULL OR a.evento_fecha::date >= $3::date)
+            AND ($4::date IS NULL OR a.evento_fecha::date <= $4::date)
+       ),
+       auditoria_filtrada AS (
+         SELECT a.entidad_id AS meta_id, a.id::text AS evento_id,
+                CASE WHEN a.datos_despues ->> 'estado' = 'LOGRADA' THEN 'LOGRADA' ELSE 'ACTUALIZADA' END AS evento_tipo,
+                to_char(a.ocurrido_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS evento_fecha,
+                a.ocurrido_en AS orden_fecha, NULL::numeric AS evento_monto,
+                concat_ws(' ', p.nombres, p.apellidos) AS integrante,
+                a.datos_antes, a.datos_despues,
+                CASE WHEN a.accion = 'CREAR' THEN 'CREADA' ELSE NULL END AS evento_creado
+           FROM auditoria a
+           JOIN metas m ON m.id = a.entidad_id
+           LEFT JOIN perfil_usuario p ON p.usuario_id = a.usuario_id
+          WHERE a.entidad = 'meta_ahorro'
+            AND ($3::date IS NULL OR a.ocurrido_en::date >= $3::date)
+            AND ($4::date IS NULL OR a.ocurrido_en::date <= $4::date)
+       ),
+       eventos AS (
+         SELECT meta_id, evento_id, evento_tipo, evento_fecha, orden_fecha, evento_monto,
+                integrante, acumulado_despues, NULL::jsonb AS datos_antes, NULL::jsonb AS datos_despues
+           FROM aportes_filtrados
+         UNION ALL
+         SELECT meta_id, evento_id,
+                COALESCE(evento_creado, evento_tipo), evento_fecha, orden_fecha, evento_monto,
+                integrante, NULL::numeric, datos_antes, datos_despues
+           FROM auditoria_filtrada
+       ),
+       eventos_rankeados AS (
+         SELECT e.*, row_number() OVER (PARTITION BY meta_id ORDER BY orden_fecha DESC, evento_id DESC) AS numero,
+                count(*) OVER (PARTITION BY meta_id) AS total_eventos
+           FROM eventos e
+       ),
+       resumen AS (
+         SELECT meta_id, SUM(evento_monto) AS total_aportado,
+                COUNT(*)::int AS cantidad_aportes, AVG(evento_monto) AS promedio_aporte,
+                MAX(evento_fecha) AS ultimo_aporte
+           FROM aportes_filtrados
+          GROUP BY meta_id
+       ),
+       aportes_diarios AS (
+         SELECT meta_id, evento_fecha AS fecha, MAX(acumulado_despues) AS acumulado
+           FROM aportes_base
+          WHERE ($3::date IS NULL OR evento_fecha::date >= $3::date)
+            AND ($4::date IS NULL OR evento_fecha::date <= $4::date)
+          GROUP BY meta_id, evento_fecha
+       ),
+       series AS (
+         SELECT meta_id, json_agg(json_build_object('fecha', fecha, 'acumulado', acumulado) ORDER BY fecha) AS serie_aportes
+           FROM aportes_diarios
+          GROUP BY meta_id
+       )
+       SELECT m.*, COALESCE(s.total_aportado, 0) AS total_aportado,
+              COALESCE(s.cantidad_aportes, 0) AS cantidad_aportes, s.promedio_aporte, s.ultimo_aporte,
+              COALESCE(e.total_eventos, 0) AS eventos_total, e.evento_id, e.evento_tipo,
+              e.evento_fecha, e.evento_monto, e.integrante, e.acumulado_despues,
+              e.datos_antes, e.datos_despues, se.serie_aportes
+         FROM metas m
+         LEFT JOIN resumen s ON s.meta_id = m.id
+         LEFT JOIN series se ON se.meta_id = m.id
+         LEFT JOIN eventos_rankeados e ON e.meta_id = m.id AND e.numero <= $6
+        ORDER BY m.fecha_limite_orden ASC NULLS LAST, m.nombre ASC, e.orden_fecha DESC NULLS LAST`,
+      [espacioId, opciones.metaId ?? null, opciones.desde ?? null, opciones.hasta ?? null, opciones.estado, opciones.limite],
     );
     return r.rows;
   }

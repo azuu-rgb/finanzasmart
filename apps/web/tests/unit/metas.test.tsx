@@ -169,6 +169,18 @@ describe('MetasPage', () => {
     expect(screen.queryByRole('button', { name: 'Aportar' })).not.toBeInTheDocument();
   });
 
+  it('muestra Ver reportes junto al selector y conserva la meta seleccionada en la URL', async () => {
+    montar([espacioPersonal], [laptop]);
+    const selector = await screen.findByLabelText('Meta para el reporte');
+    const enlace = screen.getByRole('link', { name: 'Ver reportes' });
+    const filtros = selector.closest('.metas__filtros');
+
+    expect(filtros).toContainElement(enlace);
+    expect(enlace).toHaveAttribute('href', '/metas/reportes?espacioId=espacio-personal');
+    await userEvent.selectOptions(selector, laptop.id);
+    expect(enlace).toHaveAttribute('href', '/metas/reportes?espacioId=espacio-personal&meta=meta-laptop');
+  });
+
   it('envía cambios de edición y puede pausar una meta', async () => {
     montar([espacioPersonal], [laptop]);
     await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
