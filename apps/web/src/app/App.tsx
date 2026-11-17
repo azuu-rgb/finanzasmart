@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { SoloAutenticados, SoloInvitados } from '../features/auth/components/Rutas';
+import { LimiteError } from '../shared/ui/LimiteError';
 
 const LoginPage = lazy(() => import('../features/auth/pages/LoginPage'));
 const RegistroPage = lazy(() => import('../features/auth/pages/RegistroPage'));
@@ -16,26 +17,28 @@ const InvitacionPage = lazy(() => import('../features/familia/InvitacionPage'));
 
 export default function App() {
   return (
-    <Suspense fallback={<main className="pantalla"><p className="cargando" role="status">Cargando…</p></main>}>
-      <a className="saltar-contenido" href="#contenido-principal">Saltar al contenido</a>
-      <Routes>
-        <Route element={<SoloInvitados />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/registro" element={<RegistroPage />} />
-          <Route path="/verificar" element={<VerificarPage />} />
-        </Route>
-        <Route path="/invitaciones/:token" element={<InvitacionPage />} />
-        <Route element={<SoloAutenticados />}>
-          <Route path="/inicio" element={<InicioPage />} />
-          <Route path="/perfil" element={<PerfilPage />} />
-          <Route path="/presupuestos" element={<PresupuestosPage />} />
-          <Route path="/metas" element={<MetasPage />} />
-          <Route path="/metas/reportes" element={<MetasReportesPage />} />
-          <Route path="/metas/:id" element={<MetaDetallePage />} />
-          <Route path="/familia" element={<FamiliaPage />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/inicio" replace />} />
-      </Routes>
-    </Suspense>
+    <LimiteError>
+      <Suspense fallback={<main className="pantalla"><p className="cargando" role="status">Cargando…</p></main>}>
+        <a className="saltar-contenido" href="#contenido-principal">Saltar al contenido</a>
+        <Routes>
+          <Route element={<SoloInvitados />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/registro" element={<RegistroPage />} />
+            <Route path="/verificar" element={<VerificarPage />} />
+          </Route>
+          <Route path="/invitaciones/:token" element={<InvitacionPage />} />
+          <Route element={<SoloAutenticados />}>
+            <Route path="/inicio" element={<InicioPage />} />
+            <Route path="/perfil" element={<PerfilPage />} />
+            <Route path="/presupuestos" element={<PresupuestosPage />} />
+            <Route path="/metas" element={<MetasPage />} />
+            <Route path="/metas/reportes" element={<MetasReportesPage />} />
+            <Route path="/metas/:id" element={<MetaDetallePage />} />
+            <Route path="/familia" element={<FamiliaPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/inicio" replace />} />
+        </Routes>
+      </Suspense>
+    </LimiteError>
   );
 }

@@ -1,4 +1,4 @@
-import { forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
+import { ButtonHTMLAttributes, forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
 
 export function Logo() {
   return (
@@ -37,11 +37,24 @@ export const Campo = forwardRef<HTMLInputElement, CampoProps>(function Campo({ e
   );
 });
 
-export function Boton({ cargando, children, variante = 'primario', ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { cargando?: boolean; variante?: 'primario' | 'secundario' | 'texto' }) {
+export type VarianteBoton = 'primario' | 'secundario' | 'peligro' | 'enlace';
+export type TamanoBoton = 'normal' | 'compacto';
+export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  cargando?: boolean;
+  variante?: VarianteBoton;
+  tamano?: TamanoBoton;
+}
+
+/** Botón del sistema: `type="button"` por defecto, se deshabilita mientras carga y conserva clases extra. */
+export const Boton = forwardRef<HTMLButtonElement, BotonProps>(function Boton({
+  cargando = false, variante = 'primario', tamano = 'normal', className, type = 'button', disabled, children, ...rest
+}, ref) {
+  const clases = ['boton', `boton--${variante}`, tamano === 'compacto' ? 'boton--compacto' : '', cargando ? 'boton--cargando' : '', className ?? '']
+    .filter(Boolean).join(' ');
   return (
-    <button className={`boton boton--${variante}`} disabled={cargando || rest.disabled} {...rest}>
+    <button {...rest} ref={ref} type={type} className={clases} disabled={Boolean(disabled) || cargando} aria-busy={cargando || undefined}>
       {cargando ? <span className="spinner" aria-hidden="true" /> : null}
       {children}
     </button>
   );
-}
+});
