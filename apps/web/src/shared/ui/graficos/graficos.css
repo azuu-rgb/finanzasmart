@@ -60,8 +60,8 @@
 .encabezado-inicio > .encabezado-oscuro__contenido { grid-column: 1 / -1; min-width: 0; }
 .encabezado-inicio > h1 { color: #cfe0e0; font-size: clamp(1.35rem, 2.8vw, 2rem); }
 .inicio__controles { display: flex; align-items: center; gap: .75rem; }
-.inicio__mes { width: clamp(170px, 24vw, 240px); min-width: 0; margin: 0; }
-.inicio__mes label { display: block; margin: 0 0 .25rem; font-size: .78rem; font-weight: 700; }
+.inicio__mes { width: clamp(230px, 28vw, 300px); min-width: 0; margin: 0; }
+.inicio__mes .selector-mes__etiqueta { margin: 0 0 .25rem; font-size: .78rem; font-weight: 700; }
 .inicio__perfil { position: relative; flex: 0 0 auto; }
 .inicio__perfil-boton { display: grid; width: 48px; height: 48px; min-height: 48px !important; place-items: center; border: 0; border-radius: 50%; color: #fff; background: #314649; cursor: pointer; touch-action: manipulation; }
 .inicio__perfil-boton svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -70,12 +70,15 @@
 @media (hover: hover) {
   .inicio__perfil-menu a:hover, .inicio__perfil-menu button:hover { background: var(--suave); }
 }
-@media (max-width: 380px) {
+/* Teléfonos: el saludo ocupa su fila y debajo van el selector de mes (con flechas) y el perfil. */
+@media (max-width: 639px) {
   .encabezado-inicio { grid-template-columns: minmax(0, 1fr) auto; column-gap: .5rem; }
   .encabezado-inicio > h1 { grid-column: 1 / -1; grid-row: 1; }
-  .encabezado-inicio > .encabezado-oscuro__acciones { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
-  .inicio__controles { gap: .4rem; }
-  .inicio__mes { width: min(230px, calc(100vw - 100px)); }
+  .encabezado-inicio > .encabezado-oscuro__acciones { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
+  .inicio__controles { justify-content: space-between; gap: .5rem; }
+  .inicio__mes { flex: 1 1 auto; width: auto; max-width: 340px; }
+}
+@media (max-width: 380px) {
   .inicio__perfil-boton { width: 44px; height: 44px; min-height: 44px !important; }
 }
 @media (min-width: 640px) {

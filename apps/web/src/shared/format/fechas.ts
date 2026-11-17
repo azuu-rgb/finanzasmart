@@ -86,18 +86,16 @@ export function mesISO(fecha: Date = new Date()): string {
   return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Opciones para el selector de mes, de la más reciente a la más antigua. */
-export function opcionesDeMes({ base = new Date(), adelante = 3, atras = 24, incluir }: {
-  base?: Date; adelante?: number; atras?: number; incluir?: string;
-} = {}): { valor: string; texto: string }[] {
-  const opciones: { valor: string; texto: string }[] = [];
-  for (let desplazamiento = adelante; desplazamiento >= -atras; desplazamiento -= 1) {
-    const valor = mesISO(new Date(base.getFullYear(), base.getMonth() + desplazamiento, 1));
-    opciones.push({ valor, texto: formatearMes(valor) });
-  }
-  if (incluir && aFecha(incluir) && !opciones.some((opcion) => opcion.valor === incluir)) {
-    opciones.push({ valor: incluir, texto: formatearMes(incluir) });
-    opciones.sort((a, b) => b.valor.localeCompare(a.valor));
-  }
-  return opciones;
+/** Nombre del mes (0 = enero): "Noviembre" o, en formato corto, "Nov". */
+export function nombreMes(indice: number, estilo: 'long' | 'short' = 'long'): string {
+  if (!Number.isInteger(indice) || indice < 0 || indice > 11) return SIN_FECHA;
+  const p = partes(new Date(2000, indice, 1), { month: estilo });
+  return mayuscula(p.month.replace(/\.$/, ''));
+}
+
+/** Suma (o resta) meses a un mes ISO: sumarMeses("2026-12", 1) → "2027-01". Entrada inválida → "". */
+export function sumarMeses(mes: string, cantidad: number): string {
+  const fecha = aFecha(mes);
+  if (!fecha || !Number.isInteger(cantidad)) return '';
+  return mesISO(new Date(fecha.getFullYear(), fecha.getMonth() + cantidad, 1));
 }

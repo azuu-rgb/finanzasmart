@@ -9,7 +9,7 @@ import {
 import { listarPresupuestos, Presupuesto } from '../../presupuestos/api';
 import { listarMetas, Meta } from '../../metas/api';
 import { mesISO } from '../../../shared/format/fechas';
-import { SelectorMes } from '../../../shared/ui/Selector';
+import { SelectorMes } from '../../../shared/ui/SelectorMes';
 
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(monto);

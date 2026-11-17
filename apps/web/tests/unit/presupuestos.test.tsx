@@ -188,29 +188,31 @@ describe('PresupuestosPage · errores y periodos', () => {
     expect(screen.getByLabelText('Nuevo límite para Alimentación')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('ignora el mes vacío para no pedir un periodo inválido a la API', async () => {
+  it('el selector de mes solo pide periodos válidos a la API', async () => {
     montar();
-    const mes = await screen.findByLabelText('Mes');
+    await screen.findByLabelText('Mes');
     await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(1));
-    fireEvent.change(mes, { target: { value: '' } });
-    expect(mes).not.toHaveValue('');
-    expect(mocks.listarPresupuestos).not.toHaveBeenCalledWith('espacio-personal', '');
+    fireEvent.click(screen.getByRole('button', { name: /^Mes anterior/ }));
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(2));
+    for (const [, periodo] of mocks.listarPresupuestos.mock.calls) expect(periodo).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
   });
 
   it('una respuesta vieja no pisa la del mes elegido después', async () => {
     let resolverVieja: (lista: Presupuesto[]) => void = () => {};
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 17, 10));
     montar();
     await screen.findByText('Aún no tienes presupuestos para este mes', { selector: 'section[aria-labelledby="lista-presupuestos"] p' });
     mocks.listarPresupuestos
       .mockReturnValueOnce(new Promise((resolver) => { resolverVieja = resolver; }))
       .mockResolvedValueOnce([]);
-    const mes = screen.getByLabelText('Mes');
-    fireEvent.change(mes, { target: { value: '2026-01' } });
-    fireEvent.change(mes, { target: { value: '2026-02' } });
-    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-02'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Octubre 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Septiembre 2026' }));
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-09'));
     resolverVieja([presupuesto(50)]);
     await waitFor(() => expect(screen.queryByText('Cargando presupuestos…')).not.toBeInTheDocument());
     expect(screen.queryByText('Alimentación')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 });
 
@@ -222,7 +224,7 @@ describe('PresupuestosPage · fechas y botón de añadir', () => {
     montar();
     await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-11'));
     expect(screen.getByRole('banner')).toHaveTextContent('Noviembre 2026');
-    expect(screen.getByLabelText('Mes')).toHaveDisplayValue('Noviembre 2026');
+    expect(screen.getByLabelText('Mes')).toHaveTextContent('Noviembre 2026');
     expect(document.body).not.toHaveTextContent('2026-11');
   });
 

@@ -444,7 +444,6 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .selector { min-width: 0; }
 .selector__control { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-height: 44px; padding: .65rem 2.5rem .65rem .85rem; font: inherit; font-size: max(16px, 1rem); line-height: 1.2; border: 1px solid var(--linea-suave); border-radius: 12px; color: var(--tinta); cursor: pointer;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2312262a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .9rem center / .75rem auto; }
-.selector__control.fecha { font-size: max(16px, var(--tamano-titulo)); }
 .selector__control:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-color: var(--oro); }
 .selector__control:disabled { opacity: .6; cursor: not-allowed; }
 .selector__control[aria-invalid="true"] { border-color: var(--error); }
@@ -476,4 +475,37 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 @media (min-width: 1024px) {
   .barra-anadir { margin-left: auto; }
   .barra-anadir .boton-anadir { width: auto; min-width: 200px; }
+}
+
+/* ---------- Selector de mes: flechas + panel con año y 12 meses ---------- */
+.selector-mes { position: relative; min-width: 0; }
+.selector-mes__etiqueta { display: block; margin-bottom: .35rem; font-size: .9rem; font-weight: 600; }
+.selector-mes__fila { display: flex; align-items: stretch; gap: .4rem; }
+.selector-mes__boton, .selector-mes__flecha { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; border: 1px solid var(--linea-suave); border-radius: 12px; color: var(--tinta); background: #fff; font: inherit; cursor: pointer; touch-action: manipulation; }
+.selector-mes__boton { flex: 1 1 auto; min-width: 0; justify-content: space-between; gap: .5rem; padding: .55rem .85rem; }
+.selector-mes__boton .fecha { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(16px, var(--tamano-titulo)); }
+.selector-mes__flecha { flex: 0 0 44px; width: 44px; padding: 0; }
+.selector-mes__icono { width: 14px; height: 14px; flex: 0 0 auto; }
+.selector-mes__boton[aria-expanded="true"] .selector-mes__icono { transform: rotate(180deg); }
+.selector-mes__boton:focus-visible, .selector-mes__flecha:focus-visible, .selector-mes__mes:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.selector-mes__flecha:disabled, .selector-mes__mes:disabled { opacity: .4; cursor: not-allowed; }
+.selector-mes--sobre-oscuro .selector-mes__etiqueta { color: #fff; }
+.selector-mes--sobre-oscuro .selector-mes__fila > .selector-mes__boton,
+.selector-mes--sobre-oscuro .selector-mes__fila > .selector-mes__flecha { border-color: rgba(255,255,255,.35); color: #fff; background: rgba(255,255,255,.14); }
+.selector-mes--sobre-oscuro .selector-mes__boton .fecha { color: #fff; }
+.selector-mes__panel { position: absolute; z-index: 40; top: calc(100% + .4rem); left: 0; width: min(19rem, calc(100vw - 2rem)); padding: .75rem; border: 1px solid var(--linea-suave); border-radius: 16px; color: var(--tinta); background: #fff; box-shadow: 0 12px 32px #12262a33; }
+.selector-mes--sobre-oscuro .selector-mes__panel { right: 0; left: auto; }
+/* Dentro del panel (fondo blanco) el año va en tinta aunque el selector esté en el encabezado oscuro. */
+.encabezado-oscuro .selector-mes__panel .fecha, .selector-mes__panel .fecha { color: var(--color-titulo); }
+.selector-mes__anio { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.selector-mes__meses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+.selector-mes__mes { min-height: 44px; border: 1px solid transparent; border-radius: 10px; color: var(--tinta); background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.selector-mes__mes[aria-current="date"] { border-color: var(--oro); }
+.selector-mes__mes[aria-pressed="true"] { border-color: var(--tinta); color: #fff; background: var(--tinta); }
+.selector-mes__pie { display: flex; justify-content: center; margin-top: .4rem; }
+@media (hover: hover) {
+  .selector-mes__fila > .selector-mes__boton:hover, .selector-mes__fila > .selector-mes__flecha:hover:not(:disabled),
+  .selector-mes__panel .selector-mes__flecha:hover:not(:disabled), .selector-mes__mes:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--suave); }
+  .selector-mes--sobre-oscuro .selector-mes__fila > .selector-mes__boton:hover,
+  .selector-mes--sobre-oscuro .selector-mes__fila > .selector-mes__flecha:hover:not(:disabled) { background: rgba(255,255,255,.22); }
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  formatearFecha, formatearFechaCorta, formatearFechaHora, formatearHora, formatearMes, mesISO, opcionesDeMes, SIN_FECHA,
+  formatearFecha, formatearFechaCorta, formatearFechaHora, formatearHora, formatearMes, mesISO, nombreMes, SIN_FECHA, sumarMeses,
 } from '../../src/shared/format/fechas';
 
 const zonaOriginal = process.env.TZ;
@@ -66,19 +66,21 @@ describe('entradas inválidas no lanzan', () => {
   });
 });
 
-describe('opciones del selector de mes', () => {
-  it('ordena de la más reciente a la más antigua con valor ISO y texto legible', () => {
-    const opciones = opcionesDeMes({ base: new Date(2026, 10, 17), adelante: 0, atras: 2 });
-    expect(opciones).toEqual([
-      { valor: '2026-11', texto: 'Noviembre 2026' },
-      { valor: '2026-10', texto: 'Octubre 2026' },
-      { valor: '2026-09', texto: 'Septiembre 2026' },
-    ]);
+describe('apoyos del selector de mes', () => {
+  it('nombres de mes largos y cortos, con mayúscula y sin punto', () => {
+    expect(nombreMes(0)).toBe('Enero');
+    expect(nombreMes(10)).toBe('Noviembre');
+    // Según los datos de idioma del motor puede ser "Sep" o "Sept"; lo importante es mayúscula y sin punto.
+    expect(nombreMes(8, 'short')).toMatch(/^Sept?$/);
+    expect(nombreMes(11, 'short')).toBe('Dic');
+    expect(nombreMes(12)).toBe(SIN_FECHA);
   });
 
-  it('cruza el año e incluye el valor actual aunque esté fuera del rango', () => {
-    const opciones = opcionesDeMes({ base: new Date(2026, 0, 15), adelante: 0, atras: 1, incluir: '2020-05' });
-    expect(opciones.map((opcion) => opcion.valor)).toEqual(['2026-01', '2025-12', '2020-05']);
+  it('suma y resta meses cruzando el año, sin lanzar con entradas inválidas', () => {
+    expect(sumarMeses('2026-12', 1)).toBe('2027-01');
+    expect(sumarMeses('2026-01', -1)).toBe('2025-12');
+    expect(sumarMeses('2028-02', 12)).toBe('2029-02');
+    expect(sumarMeses('hola', 1)).toBe('');
     expect(mesISO(new Date(2026, 0, 31))).toBe('2026-01');
   });
 });

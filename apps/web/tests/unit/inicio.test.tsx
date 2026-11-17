@@ -62,16 +62,21 @@ describe('InicioPage: menú de perfil', () => {
   });
 
   it('cambia el mes desde el selector y recarga el presupuesto del período', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 17, 10));
     mostrarInicio();
+    await screen.findByRole('heading', { name: 'Tus metas' });
     const selector = screen.getByLabelText('Mes');
-    await screen.findByText('Calculado con tus límites y consumo de presupuestos');
-    fireEvent.change(selector, { target: { value: '2026-03' } });
+    fireEvent.click(selector);
+    fireEvent.click(screen.getByRole('button', { name: 'Marzo 2026' }));
 
-    expect(selector).toHaveValue('2026-03');
+    expect(selector).toHaveTextContent('Marzo 2026');
     await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('personal-1', '2026-03'));
-    fireEvent.change(selector, { target: { value: '2026-02' } });
-    expect(selector).toHaveValue('2026-02');
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Febrero 2026' }));
+    expect(selector).toHaveTextContent('Febrero 2026');
     await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('personal-1', '2026-02'));
+    await screen.findByRole('heading', { name: 'Tus metas' });
+    vi.useRealTimers();
   });
 });
 
@@ -93,12 +98,13 @@ describe('InicioPage: controles', () => {
     expect(mocks.salir).toHaveBeenCalledTimes(1);
   });
 
-  it('ignora el mes vacío', async () => {
+  it('las flechas del mes nunca piden un periodo vacío o inválido', async () => {
     mostrarInicio();
-    await screen.findByText('Calculado con tus límites y consumo de presupuestos');
-    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(1));
-    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '' } });
-    expect(mocks.listarPresupuestos).not.toHaveBeenCalledWith('personal-1', '');
+    await screen.findByRole('heading', { name: 'Tus metas' });
+    fireEvent.click(screen.getByRole('button', { name: /^Mes siguiente/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mes anterior/ }));
+    await screen.findByRole('heading', { name: 'Tus metas' });
+    for (const [, periodo] of mocks.listarPresupuestos.mock.calls) expect(periodo).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
   });
 });
 
@@ -116,8 +122,9 @@ describe('InicioPage: selector de mes legible', () => {
     mostrarInicio();
     await screen.findByRole('heading', { name: 'Tus metas' });
     const selector = screen.getByLabelText('Mes');
-    expect(selector).toHaveDisplayValue('Noviembre 2026');
-    expect(selector.closest('.selector')).toHaveClass('selector--sobre-oscuro');
+    expect(selector).toHaveTextContent('Noviembre 2026');
+    expect(selector).toHaveAccessibleName('Mes Noviembre 2026');
+    expect(selector.closest('.selector-mes')).toHaveClass('selector-mes--sobre-oscuro');
     expect(mocks.listarPresupuestos).toHaveBeenCalledWith('personal-1', '2026-11');
   });
 });

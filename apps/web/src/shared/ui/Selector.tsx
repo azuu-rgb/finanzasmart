@@ -1,5 +1,4 @@
-import { forwardRef, ReactNode, SelectHTMLAttributes, useId, useMemo } from 'react';
-import { opcionesDeMes } from '../format/fechas';
+import { forwardRef, ReactNode, SelectHTMLAttributes, useId } from 'react';
 
 export type VarianteSelector = 'claro' | 'sobre-oscuro';
 
@@ -37,18 +36,3 @@ export const Selector = forwardRef<HTMLSelectElement, SelectorProps>(function Se
     </div>
   );
 });
-
-/** Selector de mes: muestra "Noviembre 2026" y entrega el valor ISO "2026-11". */
-export function SelectorMes({ valor, alCambiar, etiqueta = 'Mes', ...rest }: Omit<SelectorProps, 'value' | 'onChange' | 'etiqueta'> & {
-  valor: string;
-  alCambiar: (mes: string) => void;
-  etiqueta?: string;
-}) {
-  const opciones = useMemo(() => opcionesDeMes({ incluir: valor }), [valor]);
-  return (
-    <Selector {...rest} etiqueta={etiqueta} className="fecha" value={valor}
-      onChange={(evento) => { if (evento.target.value) alCambiar(evento.target.value); }}>
-      {opciones.map((opcion) => <option key={opcion.valor} value={opcion.valor}>{opcion.texto}</option>)}
-    </Selector>
-  );
-}
