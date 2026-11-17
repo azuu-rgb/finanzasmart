@@ -219,9 +219,11 @@ export default function MetasPage() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [aportandoId, setAportandoId] = useState<string | null>(null);
   const [mostrarNuevaMeta, setMostrarNuevaMeta] = useState(false);
-  const [historialId, setHistorialId] = useState<string | null>(null);
   const [historial, setHistorial] = useState<Record<string, Aporte[]>>({});
-  const [cargandoHistorialId, setCargandoHistorialId] = useState<string | null>(null);
+  const [mostrarAportes, setMostrarAportes] = useState(false);
+  const [metaAportesId, setMetaAportesId] = useState('');
+  const [cargandoAportes, setCargandoAportes] = useState(false);
+  const [errorAportes, setErrorAportes] = useState<string | null>(null);
   const [felicitacion, setFelicitacion] = useState<{ metaId: string; texto: string } | null>(null);
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);
   const [porCancelar, setPorCancelar] = useState<Meta | null>(null);
@@ -319,28 +321,41 @@ export default function MetasPage() {
     setAviso({ tipo: 'error', texto: mensajeError(error) });
   };
 
-  const alternarHistorial = async (metaId: string) => {
-    if (historialId === metaId) {
-      setHistorialId(null);
-      return;
-    }
-    setHistorialId(metaId);
-    if (historial[metaId]) return;
+  const metasConAportes = metaAportesId ? metas.filter((meta) => meta.id === metaAportesId) : metas;
 
-    setCargandoHistorialId(metaId);
+  /** Descarga (una sola vez por meta) los aportes que aún no están en memoria. */
+  const cargarAportes = async (ids: string[]) => {
+    const faltantes = ids.filter((id) => !historial[id]);
+    setErrorAportes(null);
+    if (faltantes.length === 0) return;
+    setCargandoAportes(true);
     try {
-      const detalle = await obtenerMeta(metaId);
-      setHistorial((actual) => ({ ...actual, [metaId]: detalle.aportes }));
+      const detalles = await Promise.all(faltantes.map((id) => obtenerMeta(id)));
+      setHistorial((actual) => ({
+        ...actual,
+        ...Object.fromEntries(detalles.map((detalle) => [
+          detalle.id, [...detalle.aportes].sort((x, y) => y.fechaAporte.localeCompare(x.fechaAporte)),
+        ])),
+      }));
     } catch (error) {
-      setAviso({ tipo: 'error', texto: mensajeError(error) });
-      setHistorialId(null);
+      setErrorAportes(mensajeError(error));
     } finally {
-      setCargandoHistorialId(null);
+      setCargandoAportes(false);
     }
   };
 
+  const abrirAportes = () => {
+    setMostrarAportes(true);
+    void cargarAportes(metasConAportes.map((meta) => meta.id));
+  };
+
+  const elegirMetaAportes = (id: string) => {
+    setMetaAportesId(id);
+    void cargarAportes(id ? [id] : metas.map((meta) => meta.id));
+  };
+
   return (
-    <div className={`aplicacion-movil${!soloConsulta && espacioId ? ' aplicacion-movil--con-anadir' : ''}`}>
+    <div className={`aplicacion-movil${espacioId ? ' aplicacion-movil--con-anadir' : ''}`}>
       <EncabezadoOscuro titulo="Metas" detalle={`${dinero(totalAhorrado, moneda)} de ${dinero(totalObjetivos, moneda)} ahorrados`}>
         <div className="metas__total">
           <BarraProgreso porcentaje={totalObjetivos ? totalAhorrado / totalObjetivos * 100 : 0} etiqueta="Avance total de metas" />
@@ -362,15 +377,50 @@ export default function MetasPage() {
             <option value="">Todas las metas</option>
             {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
           </Selector>
-          {!soloConsulta && espacioId ? (
+          {espacioId ? (
             <div className="barra-anadir">
-              <BotonAnadir etiqueta="Nueva meta" onClick={() => setMostrarNuevaMeta(true)} />
+              <Boton variante="secundario" disabled={cargando || metas.length === 0} onClick={abrirAportes}>Ver aportes</Boton>
+              {!soloConsulta ? <BotonAnadir etiqueta="Nueva meta" onClick={() => setMostrarNuevaMeta(true)} /> : null}
             </div>
           ) : null}
         </section>
 
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {soloConsulta ? <Alerta tipo="info">Tu rol solo permite consultar las metas</Alerta> : null}
+
+        <DialogoResponsivo abierto={mostrarAportes} alCerrar={() => setMostrarAportes(false)} titulo="Aportes">
+          {mostrarAportes ? (
+            <div className="metas__aportes">
+              <Selector id="aportes-meta" etiqueta="Meta" value={metaAportesId} onChange={(evento) => elegirMetaAportes(evento.target.value)}>
+                <option value="">Todas las metas</option>
+                {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
+              </Selector>
+              {cargandoAportes ? <p className="cargando-lista" role="status">Cargando aportes…</p>
+                : errorAportes ? (
+                  <Alerta>
+                    {errorAportes}
+                    <Boton variante="secundario" tamano="compacto" className="metas__aportes-reintentar"
+                      onClick={() => void cargarAportes(metasConAportes.map((meta) => meta.id))}>Reintentar</Boton>
+                  </Alerta>
+                ) : metasConAportes.map((meta) => (
+                  <section key={meta.id} className="meta__historial" role="region" aria-label={`Historial de aportes de ${meta.nombre}`}>
+                    <h3>{meta.nombre}</h3>
+                    {(historial[meta.id] ?? []).length === 0
+                      ? <p className="muted">Aún no hay aportes</p>
+                      : <ul>
+                        {(historial[meta.id] ?? []).map((aporte) => (
+                          <li key={aporte.id}>
+                            <Fecha valor={aporte.fechaAporte} />
+                            <span>{dinero(aporte.monto, meta.monedaCodigo || moneda)}</span>
+                            {aporte.nota ? <span>{aporte.nota}</span> : null}
+                          </li>
+                        ))}
+                      </ul>}
+                  </section>
+                ))}
+            </div>
+          ) : null}
+        </DialogoResponsivo>
 
         {!soloConsulta && espacioId ? (
           <DialogoResponsivo abierto={mostrarNuevaMeta} alCerrar={() => setMostrarNuevaMeta(false)} titulo="Nueva meta">
@@ -447,12 +497,6 @@ export default function MetasPage() {
                               }}>Aportar</Boton>
                             </div>
                           ) : null}
-                          <div className="meta__acciones">
-                            <Boton variante="secundario" aria-expanded={historialId === meta.id}
-                              onClick={() => void alternarHistorial(meta.id)}>
-                              {historialId === meta.id ? 'Ocultar aportes' : 'Ver aportes'}
-                            </Boton>
-                          </div>
                           {aportandoId === meta.id ? (
                             <DialogoResponsivo abierto alCerrar={() => setAportandoId(null)} titulo={`Aportar a ${meta.nombre}`}>
                             <FormularioAporte
@@ -462,23 +506,6 @@ export default function MetasPage() {
                               alError={(error) => void manejarErrorAporte(error)}
                             />
                             </DialogoResponsivo>
-                          ) : null}
-                          {historialId === meta.id ? (
-                            <div className="meta__historial" role="region" aria-label={`Historial de aportes de ${meta.nombre}`}>
-                              {cargandoHistorialId === meta.id
-                                ? <p role="status">Cargando aportes…</p>
-                                : (historial[meta.id] ?? []).length === 0
-                                  ? <p className="muted">Aún no hay aportes</p>
-                                  : <ul>
-                                    {(historial[meta.id] ?? []).map((aporte) => (
-                                      <li key={aporte.id}>
-                                        <Fecha valor={aporte.fechaAporte} />
-                                        <span>{dinero(aporte.monto, moneda)}</span>
-                                        {aporte.nota ? <span>{aporte.nota}</span> : null}
-                                      </li>
-                                    ))}
-                                  </ul>}
-                            </div>
                           ) : null}
                           {!soloConsulta && !cerrada ? (
                             <div className="meta__acciones">

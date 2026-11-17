@@ -350,3 +350,51 @@ describe('metas · fechas y botón de añadir', () => {
     expect(await screen.findByText(/Vence el/)).toHaveTextContent('Vence el 17 de noviembre de 2099');
   });
 });
+
+describe('metas · Ver aportes en la barra superior', () => {
+  const viaje: Meta = { ...laptop, id: 'meta-viaje', nombre: 'Viaje' };
+
+  it('está junto a «Nueva meta» y ya no aparece dentro de cada tarjeta', async () => {
+    montar([espacioPersonal], [laptop, viaje]);
+    await screen.findByRole('heading', { name: 'Laptop' });
+    const botones = screen.getAllByRole('button', { name: 'Ver aportes' });
+    expect(botones).toHaveLength(1);
+    const barra = botones[0].closest('.barra-anadir');
+    expect(barra).toContainElement(screen.getByRole('button', { name: 'Nueva meta' }));
+    expect(botones[0].closest('.meta')).toBeNull();
+  });
+
+  it('muestra los aportes de todas las metas y permite filtrar por una', async () => {
+    mocks.obtenerMeta.mockImplementation(async (id: string) => ({
+      ...(id === 'meta-viaje' ? viaje : laptop),
+      aportes: [{ id: `aporte-${id}`, monto: 100, fechaAporte: '2026-11-10', nota: id === 'meta-viaje' ? 'Hotel' : 'Teclado' }],
+    }));
+    montar([espacioPersonal], [laptop, viaje]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver aportes' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Aportes' });
+    expect(await within(dialogo).findByRole('region', { name: 'Historial de aportes de Laptop' })).toHaveTextContent('Teclado');
+    expect(within(dialogo).getByRole('region', { name: 'Historial de aportes de Viaje' })).toHaveTextContent('Hotel');
+
+    await userEvent.selectOptions(within(dialogo).getByLabelText('Meta'), 'meta-viaje');
+    expect(within(dialogo).queryByRole('region', { name: 'Historial de aportes de Laptop' })).not.toBeInTheDocument();
+    expect(within(dialogo).getByRole('region', { name: 'Historial de aportes de Viaje' })).toBeInTheDocument();
+    expect(mocks.obtenerMeta).toHaveBeenCalledTimes(2);
+  });
+
+  it('el rol LECTOR puede ver aportes aunque no pueda crear metas', async () => {
+    montar([espacioFamiliar], [laptop]);
+    await screen.findByText('Tu rol solo permite consultar las metas');
+    expect(await screen.findByRole('button', { name: 'Ver aportes' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Nueva meta' })).not.toBeInTheDocument();
+  });
+
+  it('si falla la carga, el error y el reintento se ven dentro de la ventana', async () => {
+    mocks.obtenerMeta.mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValueOnce({ ...laptop, aportes: [] });
+    montar([espacioPersonal], [laptop]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver aportes' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Aportes' });
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Sin conexión');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Reintentar' }));
+    expect(await within(dialogo).findByText('Aún no hay aportes')).toBeInTheDocument();
+  });
+});

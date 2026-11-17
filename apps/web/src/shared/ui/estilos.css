@@ -229,6 +229,10 @@ a, .enlace { color: var(--oro-txt); font-weight: 600; text-decoration: none; bac
 .meta__historial li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .55rem 0; border-bottom: 1px solid var(--linea); }
 .meta__historial li:last-child { border-bottom: 0; }
 .meta__historial time { color: var(--muted); }
+.meta__historial h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.metas__aportes { display: grid; gap: .75rem; }
+.metas__aportes .meta__historial { margin-top: 0; }
+.metas__aportes-reintentar { display: flex; margin-top: .5rem; }
 
 .saltar-contenido { position: fixed; z-index: 100; top: .5rem; left: .5rem; padding: .8rem 1rem; border-radius: 8px; background: #fff; color: var(--tinta); transform: translateY(-160%); }
 .saltar-contenido:focus { transform: translateY(0); }
@@ -465,15 +469,20 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 /* ---------- Barra de herramientas: selectores y botón de añadir en una fila ---------- */
 .barra-herramientas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; }
 .barra-herramientas > .campo { flex: 1 1 200px; max-width: 340px; margin: 0; }
+/* Botones de la barra («Ver aportes» y «Nueva meta») lado a lado y a la misma altura. */
+.barra-anadir { display: flex; align-items: stretch; gap: .5rem; }
+.barra-anadir > .boton--secundario { width: auto; min-height: 48px; border-radius: 12px; }
 /* Móvil y tableta: barra fija sobre la navegación inferior, sin tapar el contenido. */
 @media (max-width: 1023.98px) {
   .barra-anadir { position: fixed; z-index: 9; right: 16px; bottom: calc(4.25rem + env(safe-area-inset-bottom)); left: 16px; }
-  .barra-anadir .boton-anadir { width: 100%; box-shadow: 0 4px 16px #12262a33; }
+  .barra-anadir .boton-anadir { flex: 1 1 auto; width: auto; }
+  .barra-anadir > .boton { box-shadow: 0 4px 16px #12262a33; }
   .aplicacion-movil.aplicacion-movil--con-anadir { padding-bottom: calc(5.2rem + 4rem + env(safe-area-inset-bottom)); }
 }
 /* Escritorio: en la misma fila que los selectores, alineado a la derecha. */
 @media (min-width: 1024px) {
   .barra-anadir { margin-left: auto; }
+  .barra-anadir > .boton--secundario { min-width: 160px; }
   .barra-anadir .boton-anadir { width: auto; min-width: 200px; }
 }
 
