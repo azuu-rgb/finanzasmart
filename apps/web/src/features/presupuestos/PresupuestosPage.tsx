@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
@@ -59,11 +59,11 @@ function FormularioNuevo({
       await alCrear();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.codigo === 'PRESUPUESTO_DUPLICADO') {
-        setError('categoriaId', { type: 'server', message: 'Ya existe un presupuesto para esa categoría y mes' });
+        setError('categoriaId', { type: 'server', message: 'Ya existe un presupuesto para esa categoría y mes' }, { shouldFocus: true });
         return;
       }
       if (error instanceof ApiError && error.codigo === 'LIMITE_INVALIDO') {
-        setError('limite', { type: 'server', message: error.message });
+        setError('limite', { type: 'server', message: error.message }, { shouldFocus: true });
         return;
       }
       setAviso(mensajeError(error));
@@ -107,7 +107,7 @@ function FormularioNuevo({
         />
         <div className="presupuestos__acciones-formulario">
           <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
-          <Boton type="button" variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar</Boton>
+          <Boton variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar</Boton>
         </div>
       </form>
     </section>
@@ -121,26 +121,43 @@ function FormularioEdicion({
   guardar: (limite: number) => Promise<void>;
   cancelar: () => void;
 }) {
-  const { register, handleSubmit, formState: { errors, isSubmitting } } =
+  const [aviso, setAviso] = useState<string | null>(null);
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } =
     useForm<{ limite: string }>({
       resolver: zodResolver(limiteSchema),
       defaultValues: { limite: String(presupuesto.limite) },
     });
 
+  const enviar = handleSubmit(async ({ limite }) => {
+    setAviso(null);
+    try {
+      await guardar(Number(limite));
+    } catch (error) {
+      if (error instanceof ApiError && error.codigo === 'LIMITE_INVALIDO') {
+        setError('limite', { type: 'server', message: error.message }, { shouldFocus: true });
+        return;
+      }
+      setAviso(mensajeError(error));
+    }
+  });
+
   return (
-    <form className="presupuesto__edicion" noValidate onSubmit={handleSubmit(({ limite }) => guardar(Number(limite)))}>
-      <Campo
-        etiqueta={`Nuevo límite para ${presupuesto.categoriaNombre}`}
-        type="number"
-        min="0.01"
-        step="0.01"
-        inputMode="decimal"
-        error={errors.limite?.message}
-        {...register('limite')}
-      />
-      <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
-      <Boton type="button" variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar</Boton>
-    </form>
+    <>
+      {aviso ? <Alerta>{aviso}</Alerta> : null}
+      <form className="presupuesto__edicion" noValidate onSubmit={enviar}>
+        <Campo
+          etiqueta={`Nuevo límite para ${presupuesto.categoriaNombre}`}
+          type="number"
+          min="0.01"
+          step="0.01"
+          inputMode="decimal"
+          error={errors.limite?.message}
+          {...register('limite')}
+        />
+        <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
+        <Boton variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar</Boton>
+      </form>
+    </>
   );
 }
 
@@ -158,6 +175,7 @@ export default function PresupuestosPage() {
   const [cargando, setCargando] = useState(true);
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
   const [moneda, setMoneda] = useState('MXN');
+  const solicitudActual = useRef(0);
 
   const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
   const esEditorFamiliar = espacio?.tipo === 'FAMILIAR' && espacio.rol !== 'ADMIN';
@@ -168,6 +186,8 @@ export default function PresupuestosPage() {
     : '';
 
   const cargar = useCallback(async () => {
+    // Si el usuario cambia de mes o espacio antes de que llegue la respuesta, solo vale la última solicitud.
+    const solicitud = ++solicitudActual.current;
     if (!espacioId) {
       setCategorias([]);
       setPresupuestos([]);
@@ -180,14 +200,15 @@ export default function PresupuestosPage() {
         listarCategorias(espacioId, 'GASTO'),
         listarPresupuestos(espacioId, periodo),
       ]);
+      if (solicitud !== solicitudActual.current) return;
       setCategorias(categoriasCargadas);
       setPresupuestos(presupuestosCargados);
       if (espacio?.moneda) setMoneda(espacio.moneda);
       setAviso(null);
     } catch (error) {
-      setAviso({ tipo: 'error', texto: mensajeError(error) });
+      if (solicitud === solicitudActual.current) setAviso({ tipo: 'error', texto: mensajeError(error) });
     } finally {
-      setCargando(false);
+      if (solicitud === solicitudActual.current) setCargando(false);
     }
   }, [espacioId, periodo, espacio]);
 
@@ -199,16 +220,13 @@ export default function PresupuestosPage() {
     setAviso({ tipo: 'exito', texto: 'Presupuesto creado' });
   };
 
+  /** Los errores suben al formulario de edición para mostrarse dentro del diálogo. */
   const guardarLimite = async (id: string, limite: number) => {
     setAviso(null);
-    try {
-      await editarPresupuesto(id, { limite });
-      setEditandoId(null);
-      await cargar();
-      setAviso({ tipo: 'exito', texto: 'Presupuesto actualizado' });
-    } catch (error) {
-      setAviso({ tipo: 'error', texto: mensajeError(error) });
-    }
+    await editarPresupuesto(id, { limite });
+    setEditandoId(null);
+    await cargar();
+    setAviso({ tipo: 'exito', texto: 'Presupuesto actualizado' });
   };
 
   return (
@@ -230,7 +248,7 @@ export default function PresupuestosPage() {
           ) : null}
           <div className="campo">
             <label htmlFor="periodo">Mes</label>
-            <input id="periodo" type="month" value={periodo} onChange={(evento) => setPeriodo(evento.target.value)} />
+            <input id="periodo" type="month" value={periodo} onChange={(evento) => { if (evento.target.value) setPeriodo(evento.target.value); }} />
           </div>
         </section>
 
@@ -302,7 +320,7 @@ export default function PresupuestosPage() {
                           : <div className="presupuesto__resumen">
                             <span>{dinero(presupuesto.gastado, moneda)} de {dinero(presupuesto.limite, moneda)}</span>
                             {!esEditorFamiliar
-                              ? <button className="enlace" type="button" onClick={() => setEditandoId(presupuesto.id)}>Editar límite</button>
+                              ? <Boton variante="enlace" onClick={() => setEditandoId(presupuesto.id)}>Editar límite</Boton>
                               : null}
                           </div>}
                       </div>

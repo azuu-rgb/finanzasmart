@@ -20,6 +20,7 @@ function dinero(monto: number, moneda: string) {
 
 function MenuPerfil({ salir }: { salir: () => Promise<void> }) {
   const [abierto, setAbierto] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
   const contenedor = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -40,6 +41,8 @@ function MenuPerfil({ salir }: { salir: () => Promise<void> }) {
   }, [abierto]);
 
   const cerrarSesion = async () => {
+    if (saliendo) return;
+    setSaliendo(true);
     await salir();
     navigate('/login', { replace: true });
   };
@@ -56,7 +59,9 @@ function MenuPerfil({ salir }: { salir: () => Promise<void> }) {
       {abierto ? (
         <div className="inicio__perfil-menu" role="group" aria-label="Opciones de perfil">
           <Link to="/perfil" onClick={() => setAbierto(false)}>Modificar perfil</Link>
-          <button type="button" onClick={() => void cerrarSesion()}>Cerrar sesión</button>
+          <button type="button" disabled={saliendo} aria-busy={saliendo || undefined} onClick={() => void cerrarSesion()}>
+            {saliendo ? 'Cerrando sesión…' : 'Cerrar sesión'}
+          </button>
         </div>
       ) : null}
     </div>
@@ -110,13 +115,13 @@ export default function InicioPage() {
     <div className="aplicacion-movil">
       <EncabezadoOscuro
         className="encabezado-inicio"
-        titulo={`${estado.bienvenida ? '¡Bienvenida' : 'Hola'}, ${contexto.usuario.nombres}`}
+        titulo={`${estado.bienvenida ? 'Te damos la bienvenida' : 'Hola'}, ${contexto.usuario.nombres}`}
         acciones={(
           <div className="inicio__controles">
             <div className="campo inicio__mes">
               <label htmlFor="mes-inicio">Mes</label>
-              <input id="mes-inicio" aria-label="Seleccionar mes" type="month" value={periodo}
-                onChange={(evento) => setPeriodo(evento.target.value)} />
+              <input id="mes-inicio" type="month" value={periodo}
+                onChange={(evento) => { if (evento.target.value) setPeriodo(evento.target.value); }} />
             </div>
             <MenuPerfil salir={salir} />
           </div>

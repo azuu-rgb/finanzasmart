@@ -281,3 +281,44 @@ describe('aportes', () => {
     }
   });
 });
+
+describe('metas · errores dentro del diálogo y acciones de estado', () => {
+  it('un error genérico al aportar se ve dentro del diálogo y el formulario sigue abierto', async () => {
+    mocks.registrarAporte.mockRejectedValue(new ApiError(500, 'ERROR', 'Servidor no disponible'));
+    montar([espacioPersonal], [laptop]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Aportar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Aportar a Laptop' });
+    await userEvent.type(within(dialogo).getByLabelText('Monto del aporte'), '500');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Aportar' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Servidor no disponible');
+    expect(within(dialogo).getByRole('form', { name: 'Registrar aporte' })).toBeInTheDocument();
+  });
+
+  it('cancelar meta pide confirmación en un diálogo propio', async () => {
+    const confirmar = vi.spyOn(window, 'confirm');
+    montar([espacioPersonal], [laptop]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar meta' }));
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Cancelar meta' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(mocks.editarMeta).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar meta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, cancelar meta' }));
+    await waitFor(() => expect(mocks.editarMeta).toHaveBeenCalledWith('meta-laptop', { estado: 'CANCELADA' }));
+    expect(await screen.findByText('Meta «Laptop» cancelada')).toBeInTheDocument();
+    confirmar.mockRestore();
+  });
+
+  it('pausar bloquea los botones de la meta para evitar el doble envío', async () => {
+    mocks.editarMeta.mockReturnValue(new Promise(() => {}));
+    montar([espacioPersonal], [laptop]);
+    const pausar = await screen.findByRole('button', { name: 'Pausar' });
+    await userEvent.click(pausar);
+    expect(pausar).toBeDisabled();
+    expect(pausar).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(pausar);
+    expect(mocks.editarMeta).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Cancelar meta' })).toBeDisabled();
+  });
+});

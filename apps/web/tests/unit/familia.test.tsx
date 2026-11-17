@@ -176,3 +176,44 @@ describe('InvitacionPage', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Esta invitación no existe' })).toBeInTheDocument());
   });
 });
+
+describe('FamiliaPage · cancelar invitación', () => {
+  const conInvitacion: Familia = {
+    ...familia,
+    invitacionesPendientes: [{ id: 'inv-9', correo: 'beto@gmail.com', rol: 'LECTOR', creadaEn: '2026-11-10', expiraEn: '2099-12-20T00:00:00Z' }],
+  };
+
+  it('pide confirmación antes de cancelar y no llama a la API si se arrepiente', async () => {
+    renderFamilia([espacioFamiliar], conInvitacion);
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar invitación de beto@gmail.com' }));
+    expect(screen.getByRole('heading', { name: 'Cancelar invitación' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(mocks.cancelarInvitacion).not.toHaveBeenCalled();
+  });
+
+  it('al confirmar cancela una sola vez y avisa', async () => {
+    renderFamilia([espacioFamiliar], conInvitacion);
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar invitación de beto@gmail.com' }));
+    const confirmar = screen.getByRole('button', { name: 'Sí, cancelar invitación' });
+    await userEvent.dblClick(confirmar);
+    expect(await screen.findByText('Invitación cancelada')).toBeInTheDocument();
+    expect(mocks.cancelarInvitacion).toHaveBeenCalledTimes(1);
+    expect(mocks.cancelarInvitacion).toHaveBeenCalledWith('familia-id', 'inv-9');
+  });
+
+  it('nombra los roles igual en la lista de integrantes y en las invitaciones', async () => {
+    renderFamilia([espacioFamiliar], {
+      ...familia,
+      miembros: [...familia.miembros, { usuarioId: 'b', nombres: 'Beto', apellidos: 'Ruiz', rol: 'EDITOR', unidoEn: '2026-01-02' }],
+    });
+    expect(await screen.findByText('Integrante')).toBeInTheDocument();
+    expect(screen.getByText('Administrador')).toBeInTheDocument();
+    expect(screen.queryByText('Editor')).not.toBeInTheDocument();
+  });
+
+  it('los botones de la familia usan el sistema de botones', async () => {
+    renderFamilia([espacioFamiliar], familia);
+    expect(await screen.findByRole('button', { name: 'Copiar código' })).toHaveClass('boton', 'boton--secundario');
+    expect(screen.getByRole('button', { name: /Invitar integrante/ })).toHaveClass('boton', 'boton--primario');
+  });
+});

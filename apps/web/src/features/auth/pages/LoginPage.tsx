@@ -17,11 +17,12 @@ export default function LoginPage() {
   const volver = rutaDeRetorno(new URLSearchParams(location.search).get('volver'));
   const volverQuery = volver !== '/inicio' ? `?volver=${encodeURIComponent(volver)}` : '';
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [verPass, setVerPass] = useState(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
 
   const enviar = handleSubmit(async (d) => {
-    setError(null);
+    setError(null); setInfo(null);
     try {
       const s = await iniciarSesion(d.correo, d.password);
       await entrar(s.accessToken);
@@ -45,6 +46,7 @@ export default function LoginPage() {
       <h1>Inicia sesión</h1>
       <p className="subtitulo">Controla tus finanzas personales en un solo lugar.</p>
       {aviso ? <Alerta tipo="info">{aviso}</Alerta> : null}
+      {info ? <Alerta tipo="info">{info}</Alerta> : null}
       {error ? <Alerta>{error}</Alerta> : null}
       <form onSubmit={enviar} noValidate>
         <Campo etiqueta="Correo electrónico" type="email" autoComplete="email" inputMode="email" error={errors.correo?.message} {...register('correo')} />
@@ -53,7 +55,7 @@ export default function LoginPage() {
           {...register('password')} />
         <Boton type="submit" cargando={isSubmitting}>Iniciar sesión</Boton>
       </form>
-      <p className="enlace-centro"><button type="button" className="enlace" onClick={() => setError('La recuperación de contraseña estará disponible próximamente.')}>¿Olvidaste tu contraseña?</button></p>
+      <p className="enlace-centro"><Boton variante="enlace" onClick={() => { setError(null); setInfo('La recuperación de contraseña estará disponible próximamente.'); }}>¿Olvidaste tu contraseña?</Boton></p>
       <hr className="separador" />
       <p className="enlace-centro">¿Aún no tienes cuenta? <Link to={`/registro${volverQuery}`}>Crear cuenta</Link></p>
     </Tarjeta>

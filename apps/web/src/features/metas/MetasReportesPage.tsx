@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Alerta } from '../../shared/ui/ui';
+import { Alerta, Boton } from '../../shared/ui/ui';
 import { Anillo, EncabezadoOscuro, LineaAcumulada, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { listarMetas, listarReportesMetas, Meta, ReporteMeta } from './api';
@@ -83,8 +83,12 @@ function descargarCSV(reportes: ReporteMeta[]) {
   const enlace = document.createElement('a');
   enlace.href = url;
   enlace.download = 'reporte-metas.csv';
+  enlace.hidden = true;
+  // Firefox necesita el enlace en el documento, y Safari cancela la descarga si la URL se revoca de inmediato.
+  document.body.appendChild(enlace);
   enlace.click();
-  URL.revokeObjectURL(url);
+  enlace.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function MetasReportesPage() {
@@ -215,20 +219,20 @@ export default function MetasReportesPage() {
               <option value="TODAS">Todas</option>
             </select>
           </div>
-          <button type="button" className="boton metas-reportes__exportar" onClick={() => descargarCSV(reportesOrdenados.map((reporte) => ({
+          <Boton variante="secundario" className="metas-reportes__exportar" onClick={() => descargarCSV(reportesOrdenados.map((reporte) => ({
             ...reporte,
             eventos: reporte.eventos.slice(0, limitesVisibles[reporte.meta.id] ?? 20),
           })))}
-            disabled={reportesOrdenados.every((reporte) => reporte.eventos.length === 0)}>
+            disabled={cargando || reportesOrdenados.every((reporte) => reporte.eventos.length === 0)}>
             Exportar CSV
-          </button>
+          </Boton>
         </section>
 
         {cargando ? <div className="metas-reportes__esqueletos" role="status" aria-label="Cargando reportes">
           <span /><span /><span />
         </div> : error ? <Alerta tipo="error">
           <span>{error}</span>
-          <button className="boton metas-reportes__reintentar" type="button" onClick={() => setReintento((actual) => actual + 1)}>Reintentar</button>
+          <Boton variante="secundario" tamano="compacto" className="metas-reportes__reintentar" onClick={() => setReintento((actual) => actual + 1)}>Reintentar</Boton>
         </Alerta> : reportesOrdenados.length === 0 ? <p className="panel metas-reportes__vacio">No hay metas que coincidan con los filtros.</p> : (
           <>
             <nav className="panel metas-reportes__indice" aria-label="Índice de metas">
@@ -276,7 +280,7 @@ export default function MetasReportesPage() {
                       <table>
                         <caption>Eventos de {meta.nombre}, ordenados por fecha</caption>
                         <thead><tr>
-                          <th scope="col"><button type="button" onClick={() => setOrden((actual) => actual === 'desc' ? 'asc' : 'desc')}>
+                          <th scope="col" aria-sort={orden === 'desc' ? 'descending' : 'ascending'}><button type="button" className="metas-reportes__ordenar" onClick={() => setOrden((actual) => actual === 'desc' ? 'asc' : 'desc')}>
                             Fecha <span aria-hidden="true">{orden === 'desc' ? '↓' : '↑'}</span>
                           </button></th>
                           <th scope="col">Evento</th><th scope="col">Monto</th>
@@ -302,11 +306,11 @@ export default function MetasReportesPage() {
                       </ul>
                     </div>
                     {eventosVisibles.length === 0 ? <p className="muted">No hay eventos en este rango de fechas.</p> : null}
-                    {eventosVisibles.length < eventosTotal && (limitesVisibles[meta.id] ?? 20) < 200 ? <button className="boton metas-reportes__mas" type="button"
+                    {eventosVisibles.length < eventosTotal && (limitesVisibles[meta.id] ?? 20) < 200 ? <Boton variante="secundario" className="metas-reportes__mas"
                       onClick={() => setLimitesVisibles((actual) => ({
                         ...actual,
                         [meta.id]: Math.min((actual[meta.id] ?? 20) + 20, 200),
-                      }))}>Ver más eventos</button> : null}
+                      }))}>Ver más eventos</Boton> : null}
                     {eventosTotal > 200 && (limitesVisibles[meta.id] ?? 20) >= 200
                       ? <p className="muted">Se muestran los primeros 200 eventos de esta meta.</p> : null}
                   </div>

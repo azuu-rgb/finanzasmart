@@ -37,15 +37,17 @@ describe('InicioPage: menú de perfil', () => {
     mocks.listarMetas.mockResolvedValue([]);
   });
 
-  it('ofrece modificar el perfil y cierra el menú al navegar', () => {
+  it('ofrece modificar el perfil y cierra el menú al navegar', async () => {
     mostrarInicio();
+    await screen.findByRole('heading', { name: 'Tus metas' });
     fireEvent.click(screen.getByRole('button', { name: 'Abrir opciones de perfil' }));
     fireEvent.click(screen.getByRole('link', { name: 'Modificar perfil' }));
     expect(screen.getByText('Perfil abierto')).toBeInTheDocument();
   });
 
-  it('cierra las opciones con Escape', () => {
+  it('cierra las opciones con Escape', async () => {
     mostrarInicio();
+    await screen.findByRole('heading', { name: 'Tus metas' });
     fireEvent.click(screen.getByRole('button', { name: 'Abrir opciones de perfil' }));
     act(() => fireEvent.keyDown(document, { key: 'Escape' }));
     expect(screen.queryByRole('group', { name: 'Opciones de perfil' })).not.toBeInTheDocument();
@@ -61,7 +63,7 @@ describe('InicioPage: menú de perfil', () => {
 
   it('cambia el mes desde el selector y recarga el presupuesto del período', async () => {
     mostrarInicio();
-    const selector = screen.getByLabelText('Seleccionar mes');
+    const selector = screen.getByLabelText('Mes');
     await screen.findByText('Calculado con tus límites y consumo de presupuestos');
     fireEvent.change(selector, { target: { value: '2026-03' } });
 
@@ -70,5 +72,32 @@ describe('InicioPage: menú de perfil', () => {
     fireEvent.change(selector, { target: { value: '2026-02' } });
     expect(selector).toHaveValue('2026-02');
     await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('personal-1', '2026-02'));
+  });
+});
+
+describe('InicioPage: controles', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listarPresupuestos.mockResolvedValue([]);
+    mocks.listarMetas.mockResolvedValue([]);
+  });
+
+  it('cerrar sesión no se dispara dos veces', async () => {
+    mocks.salir.mockReturnValue(new Promise(() => {}));
+    mostrarInicio();
+    await screen.findByRole('heading', { name: 'Tus metas' });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir opciones de perfil' }));
+    const boton = screen.getByRole('button', { name: 'Cerrar sesión' });
+    fireEvent.click(boton);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrando sesión…' }));
+    expect(mocks.salir).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignora el mes vacío', async () => {
+    mostrarInicio();
+    await screen.findByText('Calculado con tus límites y consumo de presupuestos');
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '' } });
+    expect(mocks.listarPresupuestos).not.toHaveBeenCalledWith('personal-1', '');
   });
 });

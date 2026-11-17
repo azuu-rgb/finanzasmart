@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -163,5 +163,51 @@ describe('PresupuestosPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(mocks.editarPresupuesto).toHaveBeenCalledWith('presupuesto-50', { limite: 2500 }));
+  });
+});
+
+describe('PresupuestosPage · errores y periodos', () => {
+  it('muestra el error del servidor dentro del diálogo de edición, no detrás', async () => {
+    mocks.editarPresupuesto.mockRejectedValue(new ApiError(500, 'ERROR', 'No pudimos guardar el límite'));
+    montar([espacioPersonal], [presupuesto(50)]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar límite' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar Alimentación' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No pudimos guardar el límite');
+    expect(within(dialogo).getByRole('button', { name: 'Guardar' })).toBeEnabled();
+  });
+
+  it('LIMITE_INVALIDO se marca en el campo', async () => {
+    mocks.editarPresupuesto.mockRejectedValue(new ApiError(400, 'LIMITE_INVALIDO', 'El límite es demasiado alto'));
+    montar([espacioPersonal], [presupuesto(50)]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar límite' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('El límite es demasiado alto')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nuevo límite para Alimentación')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('ignora el mes vacío para no pedir un periodo inválido a la API', async () => {
+    montar();
+    const mes = await screen.findByLabelText('Mes');
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(1));
+    fireEvent.change(mes, { target: { value: '' } });
+    expect(mes).not.toHaveValue('');
+    expect(mocks.listarPresupuestos).not.toHaveBeenCalledWith('espacio-personal', '');
+  });
+
+  it('una respuesta vieja no pisa la del mes elegido después', async () => {
+    let resolverVieja: (lista: Presupuesto[]) => void = () => {};
+    montar();
+    await screen.findByText('Aún no tienes presupuestos para este mes', { selector: 'section[aria-labelledby="lista-presupuestos"] p' });
+    mocks.listarPresupuestos
+      .mockReturnValueOnce(new Promise((resolver) => { resolverVieja = resolver; }))
+      .mockResolvedValueOnce([]);
+    const mes = screen.getByLabelText('Mes');
+    fireEvent.change(mes, { target: { value: '2026-01' } });
+    fireEvent.change(mes, { target: { value: '2026-02' } });
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-02'));
+    resolverVieja([presupuesto(50)]);
+    await waitFor(() => expect(screen.queryByText('Cargando presupuestos…')).not.toBeInTheDocument());
+    expect(screen.queryByText('Alimentación')).not.toBeInTheDocument();
   });
 });

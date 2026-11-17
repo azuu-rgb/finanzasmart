@@ -157,3 +157,39 @@ describe('MetasReportesPage', () => {
     expect(screen.getByRole('status', { name: 'Cargando reportes' })).toBeInTheDocument();
   });
 });
+
+describe('MetasReportesPage · botones y descarga', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listarMetas.mockResolvedValue([meta]);
+    mocks.listarReportesMetas.mockResolvedValue([reporte]);
+  });
+
+  it('los botones del reporte usan el sistema de botones', async () => {
+    montar();
+    await screen.findByRole('heading', { name: 'Laptop' });
+    expect(screen.getByRole('button', { name: 'Exportar CSV' })).toHaveClass('boton', 'boton--secundario');
+  });
+
+  it('inserta el enlace en el documento y revoca la URL después de la descarga', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const revocarUrl = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn().mockReturnValue('blob:reporte') });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revocarUrl });
+    let enDocumento = false;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      enDocumento = document.body.contains(this);
+    });
+    montar();
+    await screen.findByRole('heading', { name: 'Laptop' });
+    await userEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+    expect(enDocumento).toBe(true);
+    expect(revocarUrl).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(revocarUrl).toHaveBeenCalledWith('blob:reporte');
+    click.mockRestore();
+    vi.useRealTimers();
+    delete (URL as { createObjectURL?: unknown }).createObjectURL;
+    delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
+  });
+});

@@ -91,3 +91,16 @@ describe('PerfilPage · contraseña', () => {
     expect(api.cambiarContrasena).not.toHaveBeenCalled();
   });
 });
+
+describe('PerfilPage · botón de cerrar sesión', () => {
+  it('tiene estilo del sistema y no se dispara dos veces', async () => {
+    authMocks.salir.mockReturnValue(new Promise(() => {}));
+    montar();
+    const boton = screen.getByRole('button', { name: 'Cerrar sesión' });
+    expect(boton).toHaveClass('boton', 'boton--secundario', 'perfil__salir');
+    await userEvent.click(boton);
+    expect(boton).toBeDisabled();
+    await userEvent.click(boton);
+    expect(authMocks.salir).toHaveBeenCalledTimes(1);
+  });
+});

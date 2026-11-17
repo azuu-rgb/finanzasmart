@@ -70,7 +70,7 @@ function CambioContrasena() {
       reset({ actual: '', nueva: '', confirmar: '' });
       setAviso({ tipo: 'exito', texto: 'Contraseña actualizada. Cerramos tus otras sesiones activas.' });
     } catch (e) {
-      if (e instanceof ApiError && e.codigo === 'CONTRASENA_ACTUAL_INCORRECTA') { setError('actual', { message: 'La contraseña actual es incorrecta' }); return; }
+      if (e instanceof ApiError && e.codigo === 'CONTRASENA_ACTUAL_INCORRECTA') { setError('actual', { message: 'La contraseña actual es incorrecta' }, { shouldFocus: true }); return; }
       setAviso({ tipo: 'error', texto: e instanceof Error ? e.message : 'Ocurrió un error inesperado' });
     }
   });
@@ -93,13 +93,17 @@ function CambioContrasena() {
 export default function PerfilPage() {
   const { salir } = useAuth();
   const navigate = useNavigate();
+  const [saliendo, setSaliendo] = useState(false);
+  const cerrarSesion = async () => {
+    if (saliendo) return;
+    setSaliendo(true);
+    await salir();
+    navigate('/login', { replace: true });
+  };
   return (
     <div className="aplicacion-movil">
       <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias"
-        acciones={<Boton className="perfil__salir" variante="secundario" onClick={async () => {
-          await salir();
-          navigate('/login', { replace: true });
-        }}>Cerrar sesión</Boton>} />
+        acciones={<Boton className="perfil__salir" variante="secundario" cargando={saliendo} onClick={() => void cerrarSesion()}>Cerrar sesión</Boton>} />
       <main id="contenido-principal" className="aplicacion-movil__contenido">
         <DatosPersonales />
         <CambioContrasena />

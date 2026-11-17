@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../features/auth/AuthContext';
 import { Logo } from '../ui';
@@ -230,6 +230,7 @@ export function NavegacionInferior() {
   const location = useLocation();
   const navigate = useNavigate();
   const { salir } = useAuth();
+  const [saliendo, setSaliendo] = useState(false);
   const esTableta = useMediaQuery('tablet');
   const esEscritorio = useMediaQuery('desktop');
   const esAncho = useMediaQuery('wide');
@@ -266,8 +267,13 @@ export function NavegacionInferior() {
           className={location.pathname === '/perfil' ? 'navegacion__enlace navegacion__enlace--activo' : 'navegacion__enlace'}>
           <span className="navegacion__icono" aria-hidden="true">♙</span><span>Mi perfil</span>
         </Link>
-        <button type="button" className="navegacion__enlace menu-lateral__salir"
-          onClick={async () => { await salir(); navigate('/login', { replace: true }); }}>
+        <button type="button" className="navegacion__enlace menu-lateral__salir" disabled={saliendo} aria-busy={saliendo || undefined}
+          onClick={async () => {
+            if (saliendo) return;
+            setSaliendo(true);
+            await salir();
+            navigate('/login', { replace: true });
+          }}>
           <span className="navegacion__icono" aria-hidden="true">↪</span><span>Cerrar sesión</span>
         </button>
       </div>

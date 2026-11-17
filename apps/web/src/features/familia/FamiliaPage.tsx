@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
+import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
 import { BarraApilada, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia } from './api';
@@ -44,12 +45,11 @@ function FormularioCrearFamilia({ alCrear }: { alCrear: (familia: { id: string; 
   });
 
   return (
-    <section className="panel familia__crear">
-      <h2>Aún no tienes una familia</h2>
+    <section className="panel familia__crear" aria-labelledby="crear-familia">
+      <h2 id="crear-familia">Aún no tienes una familia</h2>
       <p className="subtitulo">Crea una familia para compartir la administración de tus finanzas.</p>
       {aviso ? <Alerta>{aviso}</Alerta> : null}
-      <form noValidate onSubmit={enviar}>
-        <h2>Crear familia</h2>
+      <form noValidate onSubmit={enviar} aria-label="Crear familia">
         <Campo etiqueta="Nombre de la familia" maxLength={80} error={errors.nombre?.message} {...register('nombre')} />
         <Boton type="submit" cargando={isSubmitting}>Crear familia</Boton>
       </form>
@@ -77,7 +77,7 @@ function FormularioInvitar({ familiaId, alInvitar }: {
     } catch (error) {
       if (error instanceof ApiError && error.status === 409
         && (error.codigo === 'YA_ES_MIEMBRO' || error.codigo === 'INVITACION_PENDIENTE')) {
-        setError('correo', { type: 'server', message: error.message });
+        setError('correo', { type: 'server', message: error.message }, { shouldFocus: true });
         return;
       }
       setAviso(mensajeError(error));
@@ -116,6 +116,8 @@ export default function FamiliaPage() {
   const [familia, setFamilia] = useState<Familia | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [mostrarInvitacion, setMostrarInvitacion] = useState(false);
+  const [porCancelar, setPorCancelar] = useState<{ id: string; correo: string } | null>(null);
+  const [cancelando, setCancelando] = useState(false);
   const [cargando, setCargando] = useState(Boolean(familiaId));
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito' | 'info'; texto: string } | null>(null);
   const state = location.state as { avisoFamilia?: string } | null;
@@ -162,15 +164,20 @@ export default function FamiliaPage() {
       : { tipo: 'exito', texto: `Invitación enviada a ${respuesta.correo}. Vence en 7 días` });
   };
 
-  const cancelar = async (invitacionId: string) => {
-    if (!familiaId) return;
+  const cancelar = async () => {
+    if (!familiaId || !porCancelar || cancelando) return;
     setAviso(null);
+    setCancelando(true);
     try {
-      await cancelarInvitacion(familiaId, invitacionId);
+      await cancelarInvitacion(familiaId, porCancelar.id);
+      setPorCancelar(null);
       await cargarFamilia(familiaId);
       setAviso({ tipo: 'exito', texto: 'Invitación cancelada' });
     } catch (error) {
+      setPorCancelar(null);
       setAviso({ tipo: 'error', texto: mensajeError(error) });
+    } finally {
+      setCancelando(false);
     }
   };
 
@@ -198,9 +205,9 @@ export default function FamiliaPage() {
       <EncabezadoOscuro titulo={familia?.nombre ?? 'Mi familia'}
         detalle={codigoFamilia && puedeInvitar ? `Código ${codigoFamilia}` : 'Espacio familiar'}>
         {codigoFamilia && puedeInvitar ? <div className="familia__codigo-accion">
-          <button type="button" className="familia__copiar" onClick={() => void copiarCodigo()} aria-label="Copiar código">
+          <Boton variante="secundario" onClick={() => void copiarCodigo()}>
             {copiado ? '¡Copiado!' : 'Copiar código'}
-          </button>
+          </Boton>
         </div> : null}
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido familia">
@@ -222,7 +229,7 @@ export default function FamiliaPage() {
                       <span>{miembro.nombres} {miembro.apellidos}</span>
                     </span>
                     <span className={`familia__rol familia__rol--${miembro.rol.toLowerCase()}`}>
-                      {{ ADMIN: 'Admin', EDITOR: 'Editor', LECTOR: 'Lector' }[miembro.rol]}
+                      {nombreRol(miembro.rol)}
                     </span>
                   </li>
                 ))}
@@ -230,9 +237,9 @@ export default function FamiliaPage() {
             </section>
             {puedeInvitar ? (
               <div className="familia__invitaciones-columna">
-                <button type="button" className="familia__invitar-cta" onClick={() => setMostrarInvitacion(true)}>
-                  ＋ Invitar integrante
-                </button>
+                <Boton className="familia__invitar-cta" onClick={() => setMostrarInvitacion(true)}>
+                  <span aria-hidden="true">＋</span> Invitar integrante
+                </Boton>
                 <DialogoResponsivo abierto={mostrarInvitacion} alCerrar={() => setMostrarInvitacion(false)} titulo="Invitar integrante">
                   {mostrarInvitacion ? <FormularioInvitar familiaId={familia.id} alInvitar={invitarIntegrante} /> : null}
                 </DialogoResponsivo>
@@ -247,11 +254,16 @@ export default function FamiliaPage() {
                             <strong>{invitacion.correo}</strong>
                             <span className="familia__detalle">{nombreRol(invitacion.rol)} · Vence en {diasRestantes(invitacion.expiraEn)} días ({fechaCorta(invitacion.expiraEn)})</span>
                           </div>
-                          <Boton variante="secundario" onClick={() => void cancelar(invitacion.id)}>Cancelar</Boton>
+                          <Boton variante="peligro" tamano="compacto" aria-label={`Cancelar invitación de ${invitacion.correo}`}
+                            onClick={() => setPorCancelar({ id: invitacion.id, correo: invitacion.correo })}>Cancelar</Boton>
                         </li>
                       ))}
                     </ul>}
                 </section>
+                <DialogoConfirmacion abierto={porCancelar !== null} titulo="Cancelar invitación" textoConfirmar="Sí, cancelar invitación"
+                  ocupado={cancelando} alConfirmar={() => void cancelar()} alCancelar={() => setPorCancelar(null)}>
+                  <p>¿Seguro que quieres cancelar la invitación de <strong>{porCancelar?.correo}</strong>? El enlace dejará de funcionar.</p>
+                </DialogoConfirmacion>
               </div>
             ) : <Alerta tipo="info">Solo el administrador de la familia puede invitar integrantes</Alerta>}
           </>

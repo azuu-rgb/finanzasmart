@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetaDetalle } from '../../src/features/metas/api';
@@ -56,5 +56,34 @@ describe('MetaDetallePage', () => {
     await waitFor(() => expect(mocks.registrarAporte).toHaveBeenCalledWith('m1', expect.objectContaining({ monto: 250 })));
     await waitFor(() => expect(mocks.obtenerMeta).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole('status')).toHaveTextContent('Aporte registrado');
+  });
+});
+
+describe('MetaDetallePage · errores del aporte', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.obtenerMeta.mockResolvedValue(detalle);
+  });
+
+  it('marca el monto inválido en el campo y le da el foco', async () => {
+    mostrarDetalle();
+    await screen.findByRole('heading', { name: 'Viaje' });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar aporte' }));
+    const monto = screen.getByLabelText('Monto del aporte');
+    expect(monto).toHaveAttribute('aria-invalid', 'true');
+    expect(monto).toHaveFocus();
+    expect(mocks.registrarAporte).not.toHaveBeenCalled();
+  });
+
+  it('el error del servidor se ve dentro del diálogo', async () => {
+    mocks.registrarAporte.mockRejectedValue(new Error('Solo puedes aportar a metas activas'));
+    mostrarDetalle();
+    await screen.findByRole('heading', { name: 'Viaje' });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Registrar aporte a Viaje' });
+    fireEvent.change(within(dialogo).getByLabelText('Monto del aporte'), { target: { value: '250' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar aporte' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Solo puedes aportar a metas activas');
   });
 });

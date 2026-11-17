@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
+import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
 import { Anillo, BarraProgreso, EncabezadoOscuro, EtiquetaEstadoMeta, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -47,12 +48,14 @@ function FormularioAporte({
   alRegistrar: (resultado: AporteRegistrado) => void;
   alError: (error: unknown) => void;
 }) {
+  const [aviso, setAviso] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<AporteFormulario>({
     resolver: zodResolver(aporteSchema),
     defaultValues: { monto: '', fechaAporte: hoyMeta(), nota: '' },
   });
 
   const enviar = handleSubmit(async (datos) => {
+    setAviso(null);
     try {
       const resultado = await registrar(metaId, {
         monto: Number(datos.monto),
@@ -61,22 +64,27 @@ function FormularioAporte({
       });
       alRegistrar(resultado);
     } catch (error) {
-      alError(error);
+      // META_NO_ACTIVA cierra el diálogo y recarga la lista; el resto se muestra aquí, dentro del diálogo.
+      if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_NO_ACTIVA') alError(error);
+      else setAviso(mensajeError(error));
     }
   });
 
   return (
-    <form className="metas__formulario metas__formulario-aporte" aria-label="Registrar aporte" noValidate onSubmit={enviar}>
-      <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal"
-        error={errors.monto?.message} {...register('monto')} />
-      <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()}
-        error={errors.fechaAporte?.message} {...register('fechaAporte')} />
-      <Campo etiqueta="Nota (opcional)" maxLength={200} error={errors.nota?.message}
-        {...register('nota')} />
-      <div className="metas__formulario-acciones">
-        <Boton type="submit" cargando={isSubmitting}>Aportar</Boton>
-      </div>
-    </form>
+    <>
+      {aviso ? <Alerta>{aviso}</Alerta> : null}
+      <form className="metas__formulario metas__formulario-aporte" aria-label="Registrar aporte" noValidate onSubmit={enviar}>
+        <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal"
+          error={errors.monto?.message} {...register('monto')} />
+        <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()}
+          error={errors.fechaAporte?.message} {...register('fechaAporte')} />
+        <Campo etiqueta="Nota (opcional)" maxLength={200} error={errors.nota?.message}
+          {...register('nota')} />
+        <div className="metas__formulario-acciones">
+          <Boton type="submit" cargando={isSubmitting}>Aportar</Boton>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -109,15 +117,15 @@ function FormularioNuevaMeta({
       await guardar(datos);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_DUPLICADA') {
-        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' });
+        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' }, { shouldFocus: true });
         return;
       }
       if (error instanceof ApiError && error.codigo === 'MONTO_OBJETIVO_INVALIDO') {
-        setError('montoObjetivo', { type: 'server', message: error.message });
+        setError('montoObjetivo', { type: 'server', message: error.message }, { shouldFocus: true });
         return;
       }
       if (error instanceof ApiError && error.codigo === 'FECHA_LIMITE_INVALIDA') {
-        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' });
+        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' }, { shouldFocus: true });
         return;
       }
       setAviso(mensajeError(error));
@@ -166,11 +174,11 @@ function FormularioEdicion({
       await guardar(datos);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_DUPLICADA') {
-        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' });
+        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' }, { shouldFocus: true });
       } else if (error instanceof ApiError && error.codigo === 'MONTO_OBJETIVO_INVALIDO') {
-        setError('montoObjetivo', { type: 'server', message: error.message });
+        setError('montoObjetivo', { type: 'server', message: error.message }, { shouldFocus: true });
       } else if (error instanceof ApiError && error.codigo === 'FECHA_LIMITE_INVALIDA') {
-        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' });
+        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' }, { shouldFocus: true });
       } else {
         setAviso(mensajeError(error));
       }
@@ -188,7 +196,7 @@ function FormularioEdicion({
           {...register('fechaLimite')} />
         <div className="metas__formulario-acciones">
           <Boton type="submit" cargando={isSubmitting}>Guardar cambios</Boton>
-          <Boton type="button" variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar edición</Boton>
+          <Boton variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar edición</Boton>
         </div>
       </form>
     </>
@@ -216,6 +224,8 @@ export default function MetasPage() {
   const [historial, setHistorial] = useState<Record<string, Aporte[]>>({});
   const [cargandoHistorialId, setCargandoHistorialId] = useState<string | null>(null);
   const [felicitacion, setFelicitacion] = useState<{ metaId: string; texto: string } | null>(null);
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  const [porCancelar, setPorCancelar] = useState<Meta | null>(null);
 
   const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
   const moneda = espacio?.moneda ?? metas[0]?.monedaCodigo ?? 'MXN';
@@ -265,22 +275,19 @@ export default function MetasPage() {
     await cargar();
   };
 
-  const cancelarMeta = async (meta: Meta) => {
-    if (!window.confirm(`¿Cancelar la meta "${meta.nombre}"?`)) return;
+  /** Cambia el estado de una meta bloqueando sus botones hasta que termine (evita el doble envío). */
+  const cambiarEstado = async (meta: Meta, estado: 'ACTIVA' | 'PAUSADA' | 'CANCELADA') => {
+    if (ocupadoId) return;
     setAviso(null);
-    try {
-      await actualizar(meta.id, { estado: 'CANCELADA' });
-    } catch (error) {
-      setAviso({ tipo: 'error', texto: mensajeError(error) });
-    }
-  };
-
-  const cambiarEstado = async (meta: Meta, estado: 'ACTIVA' | 'PAUSADA') => {
-    setAviso(null);
+    setOcupadoId(meta.id);
     try {
       await actualizar(meta.id, { estado });
+      if (estado === 'CANCELADA') setAviso({ tipo: 'exito', texto: `Meta «${meta.nombre}» cancelada` });
     } catch (error) {
       setAviso({ tipo: 'error', texto: mensajeError(error) });
+    } finally {
+      setOcupadoId(null);
+      if (estado === 'CANCELADA') setPorCancelar(null);
     }
   };
 
@@ -359,7 +366,7 @@ export default function MetasPage() {
               {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
             </select>
           </div>
-          <Link className="boton metas__ver-reportes" to={`/metas/reportes?${new URLSearchParams({
+          <Link className="boton boton--secundario metas__ver-reportes" to={`/metas/reportes?${new URLSearchParams({
             espacioId,
             ...(metaReporteId ? { meta: metaReporteId } : {}),
           })}`}>
@@ -485,11 +492,11 @@ export default function MetasPage() {
                           ) : null}
                           {!soloConsulta && !cerrada ? (
                             <div className="meta__acciones">
-                              <Boton variante="secundario" onClick={() => setEditandoId(meta.id)}>Editar</Boton>
+                              <Boton variante="secundario" disabled={ocupadoId === meta.id} onClick={() => setEditandoId(meta.id)}>Editar</Boton>
                               {meta.estado === 'ACTIVA'
-                                ? <Boton variante="secundario" onClick={() => void cambiarEstado(meta, 'PAUSADA')}>Pausar</Boton>
-                                : <Boton variante="secundario" onClick={() => void cambiarEstado(meta, 'ACTIVA')}>Reanudar</Boton>}
-                              <Boton variante="secundario" onClick={() => void cancelarMeta(meta)}>Cancelar meta</Boton>
+                                ? <Boton variante="secundario" cargando={ocupadoId === meta.id} onClick={() => void cambiarEstado(meta, 'PAUSADA')}>Pausar</Boton>
+                                : <Boton variante="secundario" cargando={ocupadoId === meta.id} onClick={() => void cambiarEstado(meta, 'ACTIVA')}>Reanudar</Boton>}
+                              <Boton variante="peligro" disabled={ocupadoId === meta.id} onClick={() => setPorCancelar(meta)}>Cancelar meta</Boton>
                             </div>
                           ) : null}
                         </>
@@ -499,6 +506,12 @@ export default function MetasPage() {
                 })}
               </ul>}
         </section>
+        <DialogoConfirmacion abierto={porCancelar !== null} titulo="Cancelar meta" textoConfirmar="Sí, cancelar meta"
+          ocupado={porCancelar !== null && ocupadoId === porCancelar.id}
+          alConfirmar={() => { if (porCancelar) void cambiarEstado(porCancelar, 'CANCELADA'); }}
+          alCancelar={() => setPorCancelar(null)}>
+          <p>¿Seguro que quieres cancelar la meta <strong>«{porCancelar?.nombre}»</strong>? Ya no podrás aportarle ni editarla.</p>
+        </DialogoConfirmacion>
       </main>
       <NavegacionInferior />
     </div>

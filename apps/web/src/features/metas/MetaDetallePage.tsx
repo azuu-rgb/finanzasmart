@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { registrarAporte, obtenerMeta, MetaDetalle } from './api';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
+import { hoyMeta } from './validacion';
 import { Anillo, EncabezadoOscuro, EtiquetaEstadoMeta, LineaAcumulada, NavegacionInferior } from '../../shared/ui/graficos';
 
 function dinero(monto: number, moneda: string) {
@@ -12,11 +13,6 @@ function dinero(monto: number, moneda: string) {
 function fechaLegible(fecha: string | null) {
   if (!fecha) return 'Sin fecha límite';
   return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${fecha}T12:00:00Z`));
-}
-
-function fechaHoy() {
-  const ahora = new Date();
-  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
 }
 
 function mesesHasta(fecha: string) {
@@ -32,9 +28,12 @@ export default function MetaDetallePage() {
   const [error, setError] = useState<string | null>(null);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [monto, setMonto] = useState('');
-  const [fecha, setFecha] = useState(fechaHoy);
+  const [fecha, setFecha] = useState(hoyMeta);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
+  const [errorMonto, setErrorMonto] = useState<string | null>(null);
+  const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
+  const montoRef = useRef<HTMLInputElement>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -60,23 +59,34 @@ export default function MetaDetallePage() {
       });
   }, [meta]);
 
+  const abrirFormulario = () => {
+    setErrorMonto(null);
+    setErrorFormulario(null);
+    setMostrarFormulario(true);
+  };
+
   const enviarAporte = async (evento: React.FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    if (guardando) return;
+    setErrorFormulario(null);
     const valor = Number(monto);
-    if (!Number.isFinite(valor) || valor <= 0) {
-      setAviso({ texto: 'El monto debe ser mayor a cero', error: true });
+    if (!monto.trim() || !Number.isFinite(valor) || valor <= 0) {
+      setErrorMonto('El monto debe ser mayor a cero');
+      montoRef.current?.focus();
       return;
     }
+    setErrorMonto(null);
     setGuardando(true);
     setAviso(null);
     try {
-      await registrarAporte(id, { monto: valor, fechaAporte: fecha });
+      await registrarAporte(id, { monto: valor, fechaAporte: fecha || undefined });
       setMonto('');
       setMostrarFormulario(false);
       setAviso({ texto: 'Aporte registrado', error: false });
       await cargar();
     } catch (e) {
-      setAviso({ texto: e instanceof Error ? e.message : 'No pudimos registrar el aporte', error: true });
+      // El diálogo sigue abierto: el error se muestra dentro de él para que se vea.
+      setErrorFormulario(e instanceof Error ? e.message : 'No pudimos registrar el aporte');
     } finally {
       setGuardando(false);
     }
@@ -135,17 +145,20 @@ export default function MetaDetallePage() {
           {meta.aportes.length > 0 && <p className="muted">Los nombres de integrantes no están disponibles en los datos de aportes.</p>}
         </section>
         {meta.estado === 'ACTIVA' ? <div className="meta-detalle__accion">
-          <Boton onClick={() => setMostrarFormulario((visible) => !visible)}>Registrar aporte</Boton>
+          <Boton onClick={abrirFormulario}>Registrar aporte</Boton>
         </div> : null}
         <DialogoResponsivo abierto={mostrarFormulario} alCerrar={() => setMostrarFormulario(false)} titulo={`Registrar aporte a ${meta.nombre}`}>
           {mostrarFormulario ? (
-            <form onSubmit={(evento) => void enviarAporte(evento)} noValidate>
-              <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal" value={monto}
-                onChange={(evento) => setMonto(evento.target.value)} />
-              <Campo etiqueta="Fecha del aporte" type="date" max={fechaHoy()} value={fecha}
-                onChange={(evento) => setFecha(evento.target.value)} />
-              <Boton type="submit" cargando={guardando}>Guardar aporte</Boton>
-            </form>
+            <>
+              {errorFormulario ? <Alerta>{errorFormulario}</Alerta> : null}
+              <form onSubmit={(evento) => void enviarAporte(evento)} noValidate aria-label="Registrar aporte">
+                <Campo ref={montoRef} etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal" value={monto}
+                  error={errorMonto ?? undefined} onChange={(evento) => setMonto(evento.target.value)} />
+                <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()} value={fecha}
+                  onChange={(evento) => setFecha(evento.target.value)} />
+                <Boton type="submit" cargando={guardando}>Guardar aporte</Boton>
+              </form>
+            </>
           ) : null}
         </DialogoResponsivo>
       </main>
