@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
-import { Alerta, Boton, Campo, Logo } from '../../shared/ui/ui';
+import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { actualizarPerfil, cambiarContrasena, obtenerPerfil } from './api';
 import { ContrasenaForm, contrasenaSchema, MONEDAS, PerfilForm, perfilSchema } from './validacion';
@@ -91,13 +91,13 @@ function CambioContrasena() {
 
 export default function PerfilPage() {
   return (
-    <div className="app">
-      <header className="barra"><Logo /><Link to="/inicio" className="enlace">Volver al inicio</Link></header>
-      <main className="contenido">
-        <h1>Mi perfil</h1>
+    <div className="aplicacion-movil">
+      <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias" />
+      <main className="aplicacion-movil__contenido">
         <DatosPersonales />
         <CambioContrasena />
       </main>
+      <NavegacionInferior />
     </div>
   );
 }

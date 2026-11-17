@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
-import { Alerta, Boton, Campo, Logo } from '../../shared/ui/ui';
+import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { Anillo, BarraProgreso, EncabezadoOscuro, EtiquetaEstadoMeta, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
   Aporte, AporteRegistrado, crearMeta, editarMeta, listarMetas, Meta, obtenerMeta,
-  registrarAporte, EstadoMeta,
+  registrarAporte,
 } from './api';
 import {
   aporteSchema, AporteFormulario, editarMetaSchema, fechaMinimaMeta, hoyMeta,
@@ -31,13 +32,10 @@ function mensajeError(error: unknown) {
   return error instanceof Error ? error.message : 'Ocurrió un error inesperado';
 }
 
-function etiquetaEstado(estado: EstadoMeta) {
-  return {
-    ACTIVA: 'Activa',
-    PAUSADA: 'Pausada',
-    LOGRADA: 'Lograda',
-    CANCELADA: 'Cancelada',
-  }[estado];
+function mesesRestantes(fecha: string) {
+  const [anio, mes] = fecha.split('-').map(Number);
+  const ahora = new Date();
+  return Math.max(1, (anio - ahora.getFullYear()) * 12 + mes - (ahora.getMonth() + 1));
 }
 
 function FormularioAporte({
@@ -218,6 +216,9 @@ export default function MetasPage() {
   const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
   const moneda = espacio?.moneda ?? metas[0]?.monedaCodigo ?? 'MXN';
   const soloConsulta = espacio?.tipo === 'FAMILIAR' && espacio.rol === 'LECTOR';
+  const metasNoCanceladas = metas.filter((meta) => meta.estado !== 'CANCELADA');
+  const totalObjetivos = metasNoCanceladas.reduce((suma, meta) => suma + meta.montoObjetivo, 0);
+  const totalAhorrado = metasNoCanceladas.reduce((suma, meta) => suma + meta.aportado, 0);
 
   const cargar = useCallback(async () => {
     if (!espacioId) {
@@ -321,13 +322,13 @@ export default function MetasPage() {
   };
 
   return (
-    <div className="app">
-      <header className="barra">
-        <Logo />
-        <div className="acciones"><Link to="/inicio" className="enlace">Volver al inicio</Link><Link to="/perfil" className="enlace">Mi perfil</Link></div>
-      </header>
-      <main className="contenido metas">
-        <h1>Metas de ahorro</h1>
+    <div className="aplicacion-movil">
+      <EncabezadoOscuro titulo="Metas" detalle={`${dinero(totalAhorrado, moneda)} de ${dinero(totalObjetivos, moneda)} ahorrados`}>
+        <div className="metas__total">
+          <BarraProgreso porcentaje={totalObjetivos ? totalAhorrado / totalObjetivos * 100 : 0} etiqueta="Avance total de metas" />
+        </div>
+      </EncabezadoOscuro>
+      <main className="aplicacion-movil__contenido metas">
         {tienePersonalYFamiliar ? (
           <section className="panel metas__filtros">
             <div className="campo">
@@ -345,7 +346,7 @@ export default function MetasPage() {
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {soloConsulta ? <Alerta tipo="info">Tu rol solo permite consultar las metas</Alerta> : null}
 
-        {!soloConsulta && espacioId ? <FormularioNuevaMeta espacioId={espacioId} guardar={alCrear} /> : null}
+        {!soloConsulta && espacioId ? <div className="meta-nueva"><FormularioNuevaMeta espacioId={espacioId} guardar={alCrear} /></div> : null}
 
         <section className="panel" aria-labelledby="mis-metas">
           <h2 id="mis-metas">Mis metas</h2>
@@ -371,22 +372,30 @@ export default function MetasPage() {
                       ) : (
                         <>
                           <div className="meta__encabezado">
-                            <div>
+                            <Link to={`/metas/${meta.id}`} className="meta__detalle-enlace">
                               <h3>{meta.nombre}</h3>
-                              {meta.descripcion ? <p className="muted">{meta.descripcion}</p> : null}
+                            </Link>
+                            <EtiquetaEstadoMeta estado={meta.estado} />
+                          </div>
+                          {meta.descripcion ? <p className="muted">{meta.descripcion}</p> : null}
+                          <div className="meta-visual">
+                            <Anillo porcentaje={porcentaje} />
+                            <div>
+                              <strong>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</strong>
+                              <p className="meta__fecha">Fecha límite: {fechaLegible(meta.fechaLimite)}</p>
+                              {meta.fechaLimite ? (
+                                <p className="meta__ritmo">
+                                  {new Date(`${meta.fechaLimite}T23:59:59`).getTime() < Date.now() && meta.restante > 0
+                                    ? `Atrasada · aporta ${dinero(meta.restante, moneda)} más este mes`
+                                    : porcentaje >= 80 && meta.restante > 0
+                                      ? `Casi lista · faltan ${dinero(meta.restante, moneda)}`
+                                      : `Ritmo sugerido: ${dinero(meta.restante / mesesRestantes(meta.fechaLimite), moneda)} al mes`}
+                                </p>
+                              ) : null}
                             </div>
-                            <span className={`etiqueta meta__estado meta__estado--${meta.estado.toLowerCase()}`}>{etiquetaEstado(meta.estado)}</span>
                           </div>
-                          <div className="meta__montos">
-                            <span>Objetivo: {dinero(meta.montoObjetivo, moneda)}</span>
-                            <span>Aportado: {dinero(meta.aportado, moneda)}</span>
-                          </div>
-                          <p className="meta__fecha">Fecha límite: {fechaLegible(meta.fechaLimite)}</p>
-                          <div className={`meta__barra meta__barra--${porcentaje >= 100 ? 'lograda' : 'activa'}`}
-                            role="progressbar" aria-label={`Progreso de ${meta.nombre}`}
-                            aria-valuenow={porcentaje} aria-valuemin={0} aria-valuemax={100}>
-                            <span style={{ width: `${Math.min(porcentaje, 100)}%` }} />
-                          </div>
+                          <BarraProgreso porcentaje={porcentaje} etiqueta={`Progreso de ${meta.nombre}`}
+                            estado={porcentaje >= 100 ? 'exito' : 'normal'} />
                           <div className="meta__progreso">
                             <span>{porcentaje}% completado</span>
                             <span>Te faltan {dinero(meta.restante, moneda)}</span>
@@ -451,6 +460,7 @@ export default function MetasPage() {
               </ul>}
         </section>
       </main>
+      <NavegacionInferior />
     </div>
   );
 }

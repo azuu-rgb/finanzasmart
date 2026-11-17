@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
-import { Alerta, Boton, Campo, Logo, Tarjeta } from '../../shared/ui/ui';
+import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { BarraApilada, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia } from './api';
 import { crearFamiliaSchema, CrearFamiliaFormulario, invitarSchema, InvitarFormulario } from './validacion';
@@ -14,6 +15,11 @@ function nombreRol(rol: RolFamilia) {
 
 function fechaCorta(valor: string) {
   return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(new Date(valor));
+}
+
+function diasRestantes(valor: string) {
+  const diferencia = new Date(valor).getTime() - Date.now();
+  return Math.max(0, Math.ceil(diferencia / 86400000));
 }
 
 function mensajeError(error: unknown) {
@@ -37,9 +43,8 @@ function FormularioCrearFamilia({ alCrear }: { alCrear: (familia: { id: string; 
   });
 
   return (
-    <Tarjeta>
-      <Logo />
-      <h1>Aún no tienes una familia</h1>
+    <section className="panel familia__crear">
+      <h2>Aún no tienes una familia</h2>
       <p className="subtitulo">Crea una familia para compartir la administración de tus finanzas.</p>
       {aviso ? <Alerta>{aviso}</Alerta> : null}
       <form noValidate onSubmit={enviar}>
@@ -47,7 +52,7 @@ function FormularioCrearFamilia({ alCrear }: { alCrear: (familia: { id: string; 
         <Campo etiqueta="Nombre de la familia" maxLength={80} error={errors.nombre?.message} {...register('nombre')} />
         <Boton type="submit" cargando={isSubmitting}>Crear familia</Boton>
       </form>
-    </Tarjeta>
+    </section>
   );
 }
 
@@ -83,7 +88,7 @@ function FormularioInvitar({ familiaId, alInvitar }: {
       <h2 id="invitar-familiar">Invitar</h2>
       {aviso ? <Alerta>{aviso}</Alerta> : null}
       <form className="familia__formulario" noValidate onSubmit={enviar}>
-        <Campo etiqueta="Correo electrónico" type="email" autoComplete="email" inputMode="email"
+        <Campo id="correo-invitacion" etiqueta="Correo electrónico" type="email" autoComplete="email" inputMode="email"
           error={errors.correo?.message} {...register('correo')} />
         <div className="campo">
           <label htmlFor="rol-invitacion">Rol</label>
@@ -108,6 +113,7 @@ export default function FamiliaPage() {
   const [familiaIdCreada, setFamiliaIdCreada] = useState<string | null>(null);
   const familiaId = familiaIdCreada ?? familiaIdContexto;
   const [familia, setFamilia] = useState<Familia | null>(null);
+  const [copiado, setCopiado] = useState(false);
   const [cargando, setCargando] = useState(Boolean(familiaId));
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito' | 'info'; texto: string } | null>(null);
   const state = location.state as { avisoFamilia?: string } | null;
@@ -165,39 +171,65 @@ export default function FamiliaPage() {
     }
   };
 
-  if (!familiaId) return <FormularioCrearFamilia alCrear={crear} />;
+  const copiarCodigo = async () => {
+    if (!codigoFamilia) return;
+    try {
+      await navigator.clipboard.writeText(codigoFamilia);
+      setCopiado(true);
+      setAviso({ tipo: 'exito', texto: 'Código de familia copiado' });
+      window.setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      setAviso({ tipo: 'error', texto: 'No pudimos copiar el código. Selecciónalo y cópialo manualmente.' });
+    }
+  };
 
+  if (!familiaId) return (
+    <div className="aplicacion-movil">
+      <EncabezadoOscuro titulo="Familia" detalle="Comparte tus finanzas con quienes más quieres" />
+      <main className="aplicacion-movil__contenido"><FormularioCrearFamilia alCrear={crear} /></main>
+      <NavegacionInferior />
+    </div>
+  );
   return (
-    <div className="app">
-      <header className="barra">
-        <Logo />
-        <div className="acciones"><Link to="/inicio" className="enlace">Volver al inicio</Link></div>
-      </header>
-      <main className="contenido familia">
-        <h1>{familia?.nombre ?? 'Mi familia'}</h1>
+    <div className="aplicacion-movil">
+      <EncabezadoOscuro titulo={familia?.nombre ?? 'Mi familia'}
+        detalle={codigoFamilia && puedeInvitar ? `Código ${codigoFamilia}` : 'Espacio familiar'}>
+        {codigoFamilia && puedeInvitar ? <div className="familia__codigo-accion">
+          <button type="button" className="familia__copiar" onClick={() => void copiarCodigo()} aria-label="Copiar código">
+            {copiado ? '¡Copiado!' : 'Copiar código'}
+          </button>
+        </div> : null}
+      </EncabezadoOscuro>
+      <main className="aplicacion-movil__contenido familia">
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
-        {codigoFamilia && puedeInvitar ? (
-          <section className="panel" aria-label="Código de familia">
-            <h2>Código de familia</h2>
-            <p className="codigo-familia"><code>{codigoFamilia}</code></p>
-          </section>
-        ) : null}
         {cargando ? <p className="cargando-lista" role="status">Cargando familia…</p> : null}
         {familia ? (
           <>
+            <section className="panel" aria-labelledby="gastos-integrante">
+              <h2 id="gastos-integrante">Gastos por integrante</h2>
+              <BarraApilada segmentos={[]} />
+            </section>
             <section className="panel">
               <h2>Integrantes</h2>
               <ul className="lista familia__miembros">
                 {listaMiembros.map((miembro) => (
                   <li key={miembro.usuarioId}>
-                    <span>{miembro.nombres} {miembro.apellidos}</span>
-                    <span className="etiqueta">{nombreRol(miembro.rol)}</span>
+                    <span className="familia__miembro">
+                      <span className="familia__avatar" aria-hidden="true">{miembro.nombres.slice(0, 1).toLocaleUpperCase('es-MX')}</span>
+                      <span>{miembro.nombres} {miembro.apellidos}</span>
+                    </span>
+                    <span className={`familia__rol familia__rol--${miembro.rol.toLowerCase()}`}>
+                      {{ ADMIN: 'Admin', EDITOR: 'Editor', LECTOR: 'Lector' }[miembro.rol]}
+                    </span>
                   </li>
                 ))}
               </ul>
             </section>
             {puedeInvitar ? (
               <>
+                <button type="button" className="familia__invitar-cta" onClick={() => document.getElementById('correo-invitacion')?.focus()}>
+                  ＋ Invitar integrante
+                </button>
                 <FormularioInvitar familiaId={familia.id} alInvitar={invitarIntegrante} />
                 <section className="panel" aria-labelledby="invitaciones-pendientes">
                   <h2 id="invitaciones-pendientes">Invitaciones pendientes</h2>
@@ -208,7 +240,7 @@ export default function FamiliaPage() {
                         <li key={invitacion.id}>
                           <div>
                             <strong>{invitacion.correo}</strong>
-                            <span className="familia__detalle">{nombreRol(invitacion.rol)} · Vence el {fechaCorta(invitacion.expiraEn)}</span>
+                            <span className="familia__detalle">{nombreRol(invitacion.rol)} · Vence en {diasRestantes(invitacion.expiraEn)} días ({fechaCorta(invitacion.expiraEn)})</span>
                           </div>
                           <Boton variante="secundario" onClick={() => void cancelar(invitacion.id)}>Cancelar</Boton>
                         </li>
@@ -220,6 +252,7 @@ export default function FamiliaPage() {
           </>
         ) : null}
       </main>
+      <NavegacionInferior />
     </div>
   );
 }

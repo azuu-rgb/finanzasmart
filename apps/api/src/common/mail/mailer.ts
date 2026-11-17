@@ -79,6 +79,8 @@ export class SmtpMailer extends Mailer {
 }
 
 export class BrevoMailer extends Mailer {
+  private readonly log = new Logger(BrevoMailer.name);
+
   constructor(
     private readonly env: Env,
     private readonly fetcher: typeof fetch = fetch,
@@ -116,7 +118,16 @@ export class BrevoMailer extends Mailer {
         }),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error(`Brevo rechazó el correo (HTTP ${response.status})`);
+      if (!response.ok) {
+        const respuesta = await response.json().catch(() => undefined) as { code?: unknown; message?: unknown } | undefined;
+        const detalles = JSON.stringify({
+          code: typeof respuesta?.code === 'string' ? respuesta.code : 'desconocido',
+          message: typeof respuesta?.message === 'string' ? respuesta.message : 'sin detalle',
+        }).slice(0, 200);
+        const mensaje = `Brevo rechazó el correo (HTTP ${response.status}): ${detalles}`;
+        this.log.error(mensaje);
+        throw new Error(mensaje);
+      }
     } catch (error) {
       if (controller.signal.aborted) throw new Error('Brevo no respondió dentro del tiempo límite');
       throw error;
