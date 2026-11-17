@@ -252,7 +252,9 @@ export function NavegacionInferior() {
   });
 
   if (!esEscritorio) {
-    return <nav className="navegacion-inferior" aria-label="Navegación principal">{enlaces}</nav>;
+    return (
+      <nav className="navegacion-inferior" aria-label="Navegación principal">{enlaces}</nav>
+    );
   }
 
   return (
@@ -273,20 +275,21 @@ export function NavegacionInferior() {
   );
 }
 
-export function EncabezadoOscuro({ titulo, detalle, regreso, acciones, children }: {
+export function EncabezadoOscuro({ titulo, detalle, regreso, acciones, children, className = '' }: {
   titulo: string;
   detalle?: string;
   regreso?: string;
   acciones?: React.ReactNode;
   children?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <header className="encabezado-oscuro">
+    <header className={`encabezado-oscuro ${className}`.trim()}>
       {regreso ? <Link className="encabezado-oscuro__regreso" to={regreso} aria-label="Volver">←</Link> : null}
-      {acciones}
+      {acciones ? <div className="encabezado-oscuro__acciones">{acciones}</div> : null}
       <h1>{titulo}</h1>
       {detalle ? <p>{detalle}</p> : null}
-      {children}
+      {children ? <div className="encabezado-oscuro__contenido">{children}</div> : null}
     </header>
   );
 }

@@ -15,7 +15,7 @@ El contenido se mantiene en una columna centrada de hasta 480 px en móvil. Tabl
 
 ## Navegación y formularios
 
-La navegación inferior muestra Inicio, Presupuestos, Metas y Familia en móvil y tableta. Desde 1024 px cambia a una barra lateral con esos destinos, Mi perfil y Cerrar sesión. La ruta actual se marca con `aria-current="page"`.
+La navegación inferior muestra Inicio, Presupuestos, Metas y Familia en móvil y tableta. En Inicio, el botón de perfil del encabezado abre las opciones para modificar el perfil o cerrar sesión. Desde 1024 px cambia a una barra lateral con los cuatro destinos principales, Mi perfil y Cerrar sesión, anclado al pie del menú. La ruta actual se marca con `aria-current="page"`.
 
 Los formularios que se presentan como diálogos usan `<dialog>`: hoja inferior en móvil y diálogo centrado de hasta 520 px en pantallas mayores. Se puede cerrar con Escape, el foco inicial va al primer control y el foco de teclado se mantiene dentro del diálogo. En navegadores sin `showModal()`, se conserva el comportamiento modal con control de foco y Escape.
 

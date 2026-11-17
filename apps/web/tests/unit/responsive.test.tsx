@@ -96,10 +96,13 @@ describe('useMediaQuery', () => {
     if (viewport < 1024) {
       expect(container.querySelector('.navegacion-inferior')).toBeInTheDocument();
       expect(container.querySelector('.menu-lateral')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: 'Familia' })).toHaveLength(1);
+      expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
     } else {
       expect(container.querySelector('.menu-lateral')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Mi perfil' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
     }
   });
 });

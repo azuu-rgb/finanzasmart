@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { Alerta, Boton } from '../../../shared/ui/ui';
+import { Alerta } from '../../../shared/ui/ui';
 import {
   Anillo, BarrasMensuales, BarraProgreso, EncabezadoOscuro, EtiquetaEstado,
   NavegacionInferior,
@@ -18,9 +18,53 @@ function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(monto);
 }
 
+function MenuPerfil({ salir }: { salir: () => Promise<void> }) {
+  const [abierto, setAbierto] = useState(false);
+  const contenedor = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!abierto) return;
+    const cerrarFuera = (evento: PointerEvent) => {
+      if (evento.target instanceof Node && !contenedor.current?.contains(evento.target)) setAbierto(false);
+    };
+    const cerrarEscape = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape') setAbierto(false);
+    };
+    document.addEventListener('pointerdown', cerrarFuera);
+    document.addEventListener('keydown', cerrarEscape);
+    return () => {
+      document.removeEventListener('pointerdown', cerrarFuera);
+      document.removeEventListener('keydown', cerrarEscape);
+    };
+  }, [abierto]);
+
+  const cerrarSesion = async () => {
+    await salir();
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <div className="inicio__perfil" ref={contenedor}>
+      <button type="button" className="inicio__perfil-boton" aria-label="Abrir opciones de perfil"
+        aria-expanded={abierto} aria-haspopup="true" onClick={() => setAbierto((valor) => !valor)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6" />
+        </svg>
+      </button>
+      {abierto ? (
+        <div className="inicio__perfil-menu" role="group" aria-label="Opciones de perfil">
+          <Link to="/perfil" onClick={() => setAbierto(false)}>Modificar perfil</Link>
+          <button type="button" onClick={() => void cerrarSesion()}>Cerrar sesión</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function InicioPage() {
   const { contexto, salir } = useAuth();
-  const nav = useNavigate();
   const location = useLocation();
   const estado = (location.state ?? {}) as { bienvenida?: boolean; avisoFamilia?: string };
   const [periodo, setPeriodo] = useState(mesActual);
@@ -61,18 +105,26 @@ export default function InicioPage() {
   const alertaPresupuesto = activos
     .filter((p) => p.porcentajeConsumo >= 80)
     .sort((a, b) => b.porcentajeConsumo - a.porcentajeConsumo)[0];
+  const mesLegible = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${periodo}-01T12:00:00Z`));
+  const mesCapitalizado = mesLegible.charAt(0).toLocaleUpperCase('es-MX') + mesLegible.slice(1);
 
   if (!contexto) return null;
   return (
     <div className="aplicacion-movil">
       <EncabezadoOscuro
+        className="encabezado-inicio"
         titulo={`${estado.bienvenida ? '¡Bienvenida' : 'Hola'}, ${contexto.usuario.nombres}`}
-        acciones={<Boton variante="secundario" onClick={async () => { await salir(); nav('/login', { replace: true }); }}>Cerrar sesión</Boton>}
+        acciones={(
+          <div className="inicio__controles">
+            <label className="inicio__mes">
+              <span>{mesCapitalizado}</span><span className="inicio__mes-flecha" aria-hidden="true">⌄</span>
+              <input aria-label="Seleccionar mes" type="month" value={periodo} onChange={(evento) => setPeriodo(evento.target.value)} />
+            </label>
+            <MenuPerfil salir={salir} />
+          </div>
+        )}
       >
-        <div className="inicio__selector">
-          <label htmlFor="mes-inicio">Mes</label>
-          <input id="mes-inicio" type="month" value={periodo} onChange={(evento) => setPeriodo(evento.target.value)} />
-        </div>
         <p className="inicio__disponible-etiqueta">DISPONIBLE ESTE MES</p>
         <strong className="inicio__disponible">{dinero(disponible, moneda)}</strong>
         <small>Calculado con tus límites y consumo de presupuestos</small>

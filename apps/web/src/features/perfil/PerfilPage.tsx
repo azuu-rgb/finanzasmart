@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
@@ -90,9 +91,15 @@ function CambioContrasena() {
 }
 
 export default function PerfilPage() {
+  const { salir } = useAuth();
+  const navigate = useNavigate();
   return (
     <div className="aplicacion-movil">
-      <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias" />
+      <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias"
+        acciones={<Boton className="perfil__salir" variante="secundario" onClick={async () => {
+          await salir();
+          navigate('/login', { replace: true });
+        }}>Cerrar sesión</Boton>} />
       <main id="contenido-principal" className="aplicacion-movil__contenido">
         <DatosPersonales />
         <CambioContrasena />
