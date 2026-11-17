@@ -130,6 +130,15 @@ export interface PuntoAcumulado {
   acumulado: number;
 }
 
+const FORMATO_MES_ANIO = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** "2026-11-16" o "2026-11" → "noviembre de 2026". Otros textos se muestran tal cual. */
+export function mesYAnio(fecha: string) {
+  const partes = /^(\d{4})-(\d{2})(?:-\d{2})?/.exec(fecha);
+  if (!partes) return fecha;
+  return FORMATO_MES_ANIO.format(new Date(Date.UTC(Number(partes[1]), Number(partes[2]) - 1, 15)));
+}
+
 export function LineaAcumulada({ aportes, plan, objetivo }: {
   aportes: PuntoAcumulado[];
   plan?: PuntoAcumulado[];
@@ -156,8 +165,10 @@ export function LineaAcumulada({ aportes, plan, objetivo }: {
             <circle cx={escalaX(indice, aportes.length)} cy={escalaY(punto.acumulado)} r="4" className="grafico-linea__punto" />
             <text x={Math.min(260, escalaX(indice, aportes.length) + 8)} y={escalaY(punto.acumulado) - 7} className="grafico-linea__etiqueta">{punto.acumulado}</text>
           </g> : null)}
-        <text x="28" y="143" className="grafico-eje__texto">{aportes[0].fecha}</text>
-        <text x="300" y="143" textAnchor="end" className="grafico-eje__texto">{aportes.at(-1)?.fecha}</text>
+        <text x="28" y="143" className="grafico-eje__texto">{mesYAnio(aportes[0].fecha)}</text>
+        {mesYAnio(aportes[0].fecha) !== mesYAnio(aportes.at(-1)?.fecha ?? '')
+          ? <text x="300" y="143" textAnchor="end" className="grafico-eje__texto">{mesYAnio(aportes.at(-1)?.fecha ?? '')}</text>
+          : null}
       </svg>
       <figcaption className="grafico-leyenda">
         <span><i className="grafico-leyenda__tinta" />Aportes reales</span>

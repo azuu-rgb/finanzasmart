@@ -55,7 +55,7 @@ export default function MetaDetallePage() {
       .sort((a, b) => a.fechaAporte.localeCompare(b.fechaAporte))
       .map((aporte) => {
         acumulado += aporte.monto;
-        return { fecha: aporte.fechaAporte.slice(5), acumulado };
+        return { fecha: aporte.fechaAporte, acumulado };
       });
   }, [meta]);
 
