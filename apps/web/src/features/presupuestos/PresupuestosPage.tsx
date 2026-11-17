@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
-import { Alerta, Boton, Campo, Logo } from '../../shared/ui/ui';
+import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { BarraProgreso, Dona, EncabezadoOscuro, EtiquetaEstado, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
   editarPresupuesto, listarCategorias, listarPresupuestos, crearPresupuesto,
@@ -158,6 +158,11 @@ export default function PresupuestosPage() {
 
   const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
   const esEditorFamiliar = espacio?.tipo === 'FAMILIAR' && espacio.rol !== 'ADMIN';
+  const totalLimites = presupuestos.filter((p) => p.activo).reduce((suma, p) => suma + p.limite, 0);
+  const totalGastado = presupuestos.filter((p) => p.activo).reduce((suma, p) => suma + p.gastado, 0);
+  const periodoLegible = periodo
+    ? new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${periodo}-01T12:00:00Z`))
+    : '';
 
   const cargar = useCallback(async () => {
     if (!espacioId) {
@@ -204,13 +209,9 @@ export default function PresupuestosPage() {
   };
 
   return (
-    <div className="app">
-      <header className="barra">
-        <Logo />
-        <div className="acciones"><Link to="/inicio" className="enlace">Volver al inicio</Link><Link to="/perfil" className="enlace">Mi perfil</Link></div>
-      </header>
-      <main className="contenido presupuestos">
-        <h1>Presupuestos</h1>
+    <div className="aplicacion-movil">
+      <EncabezadoOscuro titulo="Presupuestos" detalle={periodoLegible} />
+      <main className="aplicacion-movil__contenido presupuestos">
         <section className="panel presupuestos__filtros" aria-label="Filtros de presupuesto">
           {tienePersonalYFamiliar ? (
             <div className="campo">
@@ -237,8 +238,8 @@ export default function PresupuestosPage() {
         ) : null}
 
         {!esEditorFamiliar && !mostrarFormulario ? (
-          <div className="presupuestos__nuevo">
-            <Boton onClick={() => { setAviso(null); setMostrarFormulario(true); }}>Nuevo presupuesto</Boton>
+          <div className="presupuestos__nuevo presupuestos__nuevo-fijo">
+            <Boton onClick={() => { setAviso(null); setMostrarFormulario(true); }}><span aria-hidden="true">＋</span> Nuevo presupuesto</Boton>
           </div>
         ) : null}
 
@@ -252,19 +253,39 @@ export default function PresupuestosPage() {
           />
         ) : null}
 
+        <section className="panel" aria-labelledby="resumen-presupuestos">
+          <h2 id="resumen-presupuestos">Resumen del mes</h2>
+          {cargando ? <p className="cargando-lista" role="status">Cargando resumen…</p>
+            : presupuestos.length > 0 ? (
+              <div className="presupuesto-resumen">
+                <Dona segmentos={presupuestos.filter((p) => p.activo).map((p) => ({ nombre: p.categoriaNombre, valor: p.gastado }))} porcentaje={totalLimites ? totalGastado / totalLimites * 100 : 0} />
+                <dl>
+                  <div><dt>Gastado</dt><dd>{dinero(totalGastado, moneda)}</dd></div>
+                  <div><dt>Presupuesto total</dt><dd>{dinero(totalLimites, moneda)}</dd></div>
+                  <div><dt>Disponible</dt><dd>{dinero(Math.max(0, totalLimites - totalGastado), moneda)}</dd></div>
+                </dl>
+              </div>
+            ) : !aviso ? <p className="muted">Aún no tienes presupuestos para este mes</p> : null}
+        </section>
+
         <section className="panel" aria-labelledby="lista-presupuestos">
-          <h2 id="lista-presupuestos">Presupuestos del mes</h2>
+          <h2 id="lista-presupuestos">Por categoría</h2>
           {cargando ? <p className="cargando-lista" role="status">Cargando presupuestos…</p>
-            : presupuestos.length === 0 ? <p className="muted">Aún no tienes presupuestos para este mes</p>
+            : aviso?.tipo === 'error' ? null
+              : presupuestos.length === 0 ? <p className="muted">Aún no tienes presupuestos para este mes</p>
               : <ul className="lista lista-presupuestos">
                 {presupuestos.map((presupuesto) => {
                   const porcentaje = Math.max(0, presupuesto.porcentajeConsumo);
                   const tono = porcentaje >= 100 ? 'error'
                     : porcentaje >= presupuesto.umbralAlertaPct ? 'advertencia' : 'normal';
                   return (
-                    <li key={presupuesto.id} className="presupuesto">
+                    <li key={presupuesto.id} className="presupuesto presupuesto-visual">
                       <div className="presupuesto__encabezado">
-                        <strong>{presupuesto.categoriaNombre}</strong>
+                        <span className="presupuesto-color" aria-hidden="true" />
+                        <div className="presupuesto__titulo">
+                          <strong>{presupuesto.categoriaNombre}</strong>
+                          <EtiquetaEstado porcentaje={porcentaje} />
+                        </div>
                         {editandoId === presupuesto.id
                           ? <FormularioEdicion
                             presupuesto={presupuesto}
@@ -278,16 +299,8 @@ export default function PresupuestosPage() {
                               : null}
                           </div>}
                       </div>
-                      <div
-                        className={`presupuesto__barra presupuesto__barra--${tono}`}
-                        role="progressbar"
-                        aria-label={`Consumo de ${presupuesto.categoriaNombre}`}
-                        aria-valuenow={porcentaje}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                      >
-                        <span style={{ width: `${Math.min(porcentaje, 100)}%` }} />
-                      </div>
+                      <BarraProgreso porcentaje={porcentaje} marca={80} etiqueta={`Consumo de ${presupuesto.categoriaNombre}`}
+                        estado={tono} className={`presupuesto__barra presupuesto__barra--${tono}`} />
                       <div className="presupuesto__pie">
                         <span>{porcentaje}% consumido</span>
                         <span>Alerta al {presupuesto.umbralAlertaPct}%</span>
@@ -298,6 +311,7 @@ export default function PresupuestosPage() {
               </ul>}
         </section>
       </main>
+      <NavegacionInferior />
     </div>
   );
 }
