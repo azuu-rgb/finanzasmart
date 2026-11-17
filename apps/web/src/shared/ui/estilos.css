@@ -289,7 +289,7 @@ button, a, input, select { touch-action: manipulation; }
 [data-breakpoint="desktop"] .navegacion-inferior,
 [data-breakpoint="wide"] .navegacion-inferior { display: none; }
 [data-breakpoint="desktop"] .aplicacion-movil,
-[data-breakpoint="wide"] .aplicacion-movil { min-height: 100vh; min-height: 100dvh; max-width: none; margin-left: 240px; padding: 0 1.5rem 2rem; }
+[data-breakpoint="wide"] .aplicacion-movil { width: calc(100% - 240px); min-height: 100vh; min-height: 100dvh; max-width: none; margin-left: 240px; padding: 0 1.5rem 2rem; }
 [data-breakpoint="desktop"] .encabezado-oscuro,
 [data-breakpoint="wide"] .encabezado-oscuro { width: min(100%, 1120px); margin: 0 auto; padding: 1.5rem 2rem; border-radius: 0 0 24px 24px; }
 [data-breakpoint="desktop"] .aplicacion-movil__contenido,
