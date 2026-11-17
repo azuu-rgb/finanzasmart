@@ -67,6 +67,9 @@ async function llenarFormulario({
   montoObjetivo = '10000',
   fechaLimite = fechaMinimaMeta(),
 }: { nombre?: string; montoObjetivo?: string; fechaLimite?: string } = {}) {
+  if (!screen.queryByLabelText('Nombre')) {
+    await userEvent.click(screen.getByRole('button', { name: 'Nueva meta' }));
+  }
   await userEvent.clear(screen.getByLabelText('Nombre'));
   if (nombre) await userEvent.type(screen.getByLabelText('Nombre'), nombre);
   await userEvent.clear(screen.getByLabelText('Objetivo'));
@@ -169,8 +172,8 @@ describe('MetasPage', () => {
   it('envía cambios de edición y puede pausar una meta', async () => {
     montar([espacioPersonal], [laptop]);
     await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
-    await userEvent.clear(screen.getAllByLabelText('Nombre')[1]);
-    await userEvent.type(screen.getAllByLabelText('Nombre')[1], 'Laptop nueva');
+    await userEvent.clear(screen.getByLabelText('Nombre'));
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Laptop nueva');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     await waitFor(() => expect(mocks.editarMeta).toHaveBeenCalledWith('meta-laptop', expect.objectContaining({ nombre: 'Laptop nueva' })));

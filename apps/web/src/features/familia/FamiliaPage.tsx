@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useLocation } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { BarraApilada, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia } from './api';
@@ -114,6 +115,7 @@ export default function FamiliaPage() {
   const familiaId = familiaIdCreada ?? familiaIdContexto;
   const [familia, setFamilia] = useState<Familia | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [mostrarInvitacion, setMostrarInvitacion] = useState(false);
   const [cargando, setCargando] = useState(Boolean(familiaId));
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito' | 'info'; texto: string } | null>(null);
   const state = location.state as { avisoFamilia?: string } | null;
@@ -154,6 +156,7 @@ export default function FamiliaPage() {
 
   const invitarIntegrante = async (respuesta: Awaited<ReturnType<typeof invitar>>) => {
     if (familiaId) await cargarFamilia(familiaId);
+    setMostrarInvitacion(false);
     setAviso(respuesta.correoEnviado === false
       ? { tipo: 'info', texto: 'Creamos la invitación pero no pudimos enviar el correo' }
       : { tipo: 'exito', texto: `Invitación enviada a ${respuesta.correo}. Vence en 7 días` });
@@ -186,7 +189,7 @@ export default function FamiliaPage() {
   if (!familiaId) return (
     <div className="aplicacion-movil">
       <EncabezadoOscuro titulo="Familia" detalle="Comparte tus finanzas con quienes más quieres" />
-      <main className="aplicacion-movil__contenido"><FormularioCrearFamilia alCrear={crear} /></main>
+      <main id="contenido-principal" className="aplicacion-movil__contenido"><FormularioCrearFamilia alCrear={crear} /></main>
       <NavegacionInferior />
     </div>
   );
@@ -200,7 +203,7 @@ export default function FamiliaPage() {
           </button>
         </div> : null}
       </EncabezadoOscuro>
-      <main className="aplicacion-movil__contenido familia">
+      <main id="contenido-principal" className="aplicacion-movil__contenido familia">
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {cargando ? <p className="cargando-lista" role="status">Cargando familia…</p> : null}
         {familia ? (
@@ -209,7 +212,7 @@ export default function FamiliaPage() {
               <h2 id="gastos-integrante">Gastos por integrante</h2>
               <BarraApilada segmentos={[]} />
             </section>
-            <section className="panel">
+            <section className="panel familia__integrantes">
               <h2>Integrantes</h2>
               <ul className="lista familia__miembros">
                 {listaMiembros.map((miembro) => (
@@ -226,11 +229,13 @@ export default function FamiliaPage() {
               </ul>
             </section>
             {puedeInvitar ? (
-              <>
-                <button type="button" className="familia__invitar-cta" onClick={() => document.getElementById('correo-invitacion')?.focus()}>
+              <div className="familia__invitaciones-columna">
+                <button type="button" className="familia__invitar-cta" onClick={() => setMostrarInvitacion(true)}>
                   ＋ Invitar integrante
                 </button>
-                <FormularioInvitar familiaId={familia.id} alInvitar={invitarIntegrante} />
+                <DialogoResponsivo abierto={mostrarInvitacion} alCerrar={() => setMostrarInvitacion(false)} titulo="Invitar integrante">
+                  {mostrarInvitacion ? <FormularioInvitar familiaId={familia.id} alInvitar={invitarIntegrante} /> : null}
+                </DialogoResponsivo>
                 <section className="panel" aria-labelledby="invitaciones-pendientes">
                   <h2 id="invitaciones-pendientes">Invitaciones pendientes</h2>
                   {familia.invitacionesPendientes.length === 0
@@ -247,7 +252,7 @@ export default function FamiliaPage() {
                       ))}
                     </ul>}
                 </section>
-              </>
+              </div>
             ) : <Alerta tipo="info">Solo el administrador de la familia puede invitar integrantes</Alerta>}
           </>
         ) : null}

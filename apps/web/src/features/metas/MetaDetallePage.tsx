@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { registrarAporte, obtenerMeta, MetaDetalle } from './api';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { Anillo, EncabezadoOscuro, EtiquetaEstadoMeta, LineaAcumulada, NavegacionInferior } from '../../shared/ui/graficos';
 
 function dinero(monto: number, moneda: string) {
@@ -83,13 +84,13 @@ export default function MetaDetallePage() {
 
   if (cargando) {
     return <div className="aplicacion-movil"><EncabezadoOscuro titulo="Detalle de meta" regreso="/metas" />
-      <main className="aplicacion-movil__contenido"><p className="cargando-lista" role="status">Cargando meta…</p></main>
+      <main id="contenido-principal" className="aplicacion-movil__contenido"><p className="cargando-lista" role="status">Cargando meta…</p></main>
       <NavegacionInferior />
     </div>;
   }
   if (error || !meta) {
     return <div className="aplicacion-movil"><EncabezadoOscuro titulo="Detalle de meta" regreso="/metas" />
-      <main className="aplicacion-movil__contenido"><Alerta>{error ?? 'No encontramos esta meta'}</Alerta></main>
+      <main id="contenido-principal" className="aplicacion-movil__contenido"><Alerta>{error ?? 'No encontramos esta meta'}</Alerta></main>
       <NavegacionInferior />
     </div>;
   }
@@ -107,7 +108,7 @@ export default function MetaDetallePage() {
           </div>
         </div>
       </EncabezadoOscuro>
-      <main className="aplicacion-movil__contenido">
+      <main id="contenido-principal" className="aplicacion-movil__contenido meta-detalle">
         {aviso ? <Alerta tipo={aviso.error ? 'error' : 'exito'}>{aviso.texto}</Alerta> : null}
         <section className="panel" aria-labelledby="avance-meta">
           <h2 id="avance-meta">Avance de la meta</h2>
@@ -136,17 +137,17 @@ export default function MetaDetallePage() {
         {meta.estado === 'ACTIVA' ? <div className="meta-detalle__accion">
           <Boton onClick={() => setMostrarFormulario((visible) => !visible)}>Registrar aporte</Boton>
         </div> : null}
-        {mostrarFormulario ? (
-          <section className="panel">
+        <DialogoResponsivo abierto={mostrarFormulario} alCerrar={() => setMostrarFormulario(false)} titulo={`Registrar aporte a ${meta.nombre}`}>
+          {mostrarFormulario ? (
             <form onSubmit={(evento) => void enviarAporte(evento)} noValidate>
-              <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" value={monto}
+              <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal" value={monto}
                 onChange={(evento) => setMonto(evento.target.value)} />
               <Campo etiqueta="Fecha del aporte" type="date" max={fechaHoy()} value={fecha}
                 onChange={(evento) => setFecha(evento.target.value)} />
               <Boton type="submit" cargando={guardando}>Guardar aporte</Boton>
             </form>
-          </section>
-        ) : null}
+          ) : null}
+        </DialogoResponsivo>
       </main>
       <NavegacionInferior />
     </div>

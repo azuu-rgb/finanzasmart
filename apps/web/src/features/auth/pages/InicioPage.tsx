@@ -77,7 +77,7 @@ export default function InicioPage() {
         <strong className="inicio__disponible">{dinero(disponible, moneda)}</strong>
         <small>Calculado con tus límites y consumo de presupuestos</small>
       </EncabezadoOscuro>
-      <main className="aplicacion-movil__contenido">
+      <main id="contenido-principal" className="aplicacion-movil__contenido inicio__contenido">
         {estado.bienvenida ? <Alerta tipo="exito">Tu cuenta quedó verificada. A partir de ahora entras solo con tu correo y contraseña.</Alerta> : null}
         {estado.avisoFamilia ? <Alerta>El código de familia que usaste ya no era válido, así que no te unimos a la familia. Pídele a tu administrador uno nuevo.</Alerta> : null}
         {error ? <Alerta>{error}</Alerta> : null}

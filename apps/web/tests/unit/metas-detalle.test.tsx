@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetaDetalle } from '../../src/features/metas/api';
 
 const mocks = vi.hoisted(() => ({ obtenerMeta: vi.fn(), registrarAporte: vi.fn() }));
+vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: () => ({ salir: vi.fn() }) }));
 vi.mock('../../src/features/metas/api', () => ({
   obtenerMeta: mocks.obtenerMeta,
   registrarAporte: mocks.registrarAporte,

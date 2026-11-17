@@ -97,6 +97,7 @@ describe('FamiliaPage', () => {
   it('invita y muestra el aviso de éxito', async () => {
     renderFamilia([espacioFamiliar], familia);
     await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    await userEvent.click(screen.getByRole('button', { name: /Invitar integrante/ }));
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'persona@gmail.com');
     await userEvent.click(screen.getByRole('button', { name: 'Invitar' }));
 
@@ -107,6 +108,7 @@ describe('FamiliaPage', () => {
   it('no llama a la API cuando el correo es inválido', async () => {
     renderFamilia([espacioFamiliar], familia);
     await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    await userEvent.click(screen.getByRole('button', { name: /Invitar integrante/ }));
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'no-es-correo');
     await userEvent.click(screen.getByRole('button', { name: 'Invitar' }));
 
@@ -118,6 +120,7 @@ describe('FamiliaPage', () => {
     mocks.invitar.mockRejectedValue(new ApiError(409, 'YA_ES_MIEMBRO', 'Esa persona ya es integrante de la familia'));
     renderFamilia([espacioFamiliar], familia);
     await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    await userEvent.click(screen.getByRole('button', { name: /Invitar integrante/ }));
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'persona@gmail.com');
     await userEvent.click(screen.getByRole('button', { name: 'Invitar' }));
 

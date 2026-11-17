@@ -1,4 +1,8 @@
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../features/auth/AuthContext';
+import { Logo } from '../ui';
+import { useMediaQuery } from '../useMediaQuery';
 import './graficos.css';
 
 const COLORES = ['#b98a3e', '#8fc4bf', '#12262a', '#9a7030', '#5b6b6e', '#d4b77a'];
@@ -54,14 +58,16 @@ export function Anillo({ porcentaje, tamano = 68, etiqueta = 'Progreso' }: {
   const radio = 42;
   const circunferencia = 2 * Math.PI * radio;
   return (
-    <svg className="grafico-anillo" width={tamano} height={tamano} viewBox="0 0 100 100"
-      role="img" aria-label={`${etiqueta}: ${Math.round(valor)}%`}>
-      <circle cx="50" cy="50" r={radio} fill="none" stroke="#e6eaea" strokeWidth="10" />
-      <circle cx="50" cy="50" r={radio} fill="none" stroke={valor >= 100 ? '#1f7a4d' : '#b98a3e'}
-        strokeWidth="10" strokeLinecap="round" strokeDasharray={`${circunferencia * valor / 100} ${circunferencia}`}
-        transform="rotate(-90 50 50)" />
-      <text x="50" y="55" textAnchor="middle" className="grafico-anillo__texto">{Math.round(valor)}%</text>
-    </svg>
+    <span className={`grafico-anillo-contenedor${tamano === 84 ? ' grafico-anillo-contenedor--grande' : ''}`}>
+      <svg className="grafico-anillo" viewBox="0 0 100 100" role="img"
+        aria-label={`${etiqueta}: ${Math.round(valor)}%`}>
+        <circle cx="50" cy="50" r={radio} fill="none" stroke="#e6eaea" strokeWidth="10" />
+        <circle cx="50" cy="50" r={radio} fill="none" stroke={valor >= 100 ? '#1f7a4d' : '#b98a3e'}
+          strokeWidth="10" strokeLinecap="round" strokeDasharray={`${circunferencia * valor / 100} ${circunferencia}`}
+          transform="rotate(-90 50 50)" />
+        <text x="50" y="55" textAnchor="middle" className="grafico-anillo__texto">{Math.round(valor)}%</text>
+      </svg>
+    </span>
   );
 }
 
@@ -106,7 +112,8 @@ export function BarrasMensuales({ meses }: { meses: MesBarras[] }) {
           <g key={`${mes.mes}-${indice}`}>
             <rect x={x(indice)} y={base - altura * mes.ingresos / maximo} width="12" height={altura * mes.ingresos / maximo} rx="3" fill="#12262a" />
             <rect x={x(indice) + 15} y={base - altura * mes.gastos / maximo} width="12" height={altura * mes.gastos / maximo} rx="3" fill="#b98a3e" />
-            <text x={x(indice) + 13} y="157" textAnchor="middle" className="grafico-eje__texto">{mes.mes}</text>
+            <text x={x(indice) + 13} y="157" textAnchor="middle" className="grafico-eje__texto grafico-mensual__mes-completo">{mes.mes}</text>
+            <text x={x(indice) + 13} y="157" textAnchor="middle" className="grafico-eje__texto grafico-mensual__mes-corto">{mes.mes.slice(0, 3)}</text>
           </g>
         ))}
       </svg>
@@ -221,19 +228,48 @@ const navItems = [
 
 export function NavegacionInferior() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { salir } = useAuth();
+  const esTableta = useMediaQuery('tablet');
+  const esEscritorio = useMediaQuery('desktop');
+  const esAncho = useMediaQuery('wide');
+  const layout = esAncho ? 'wide' : esEscritorio ? 'desktop' : esTableta ? 'tablet' : 'mobile';
+
+  useEffect(() => {
+    document.documentElement.dataset.breakpoint = layout;
+    return () => { delete document.documentElement.dataset.breakpoint; };
+  }, [layout]);
+
+  const enlaces = navItems.map((item) => {
+    const activa = location.pathname === item.ruta || (item.ruta === '/metas' && location.pathname.startsWith('/metas/'));
+    return (
+      <Link key={item.ruta} to={item.ruta} aria-current={activa ? 'page' : undefined}
+        className={activa ? 'navegacion__enlace navegacion__enlace--activo' : 'navegacion__enlace'}>
+        <span className="navegacion__icono" aria-hidden="true">{item.icono}</span>
+        <span>{item.texto}</span>
+      </Link>
+    );
+  });
+
+  if (!esEscritorio) {
+    return <nav className="navegacion-inferior" aria-label="Navegación principal">{enlaces}</nav>;
+  }
+
   return (
-    <nav className="navegacion-inferior" aria-label="Navegación principal">
-      {navItems.map((item) => {
-        const activa = location.pathname === item.ruta || (item.ruta === '/metas' && location.pathname.startsWith('/metas/'));
-        return (
-          <Link key={item.ruta} to={item.ruta} aria-current={activa ? 'page' : undefined}
-            className={activa ? 'navegacion-inferior__enlace navegacion-inferior__enlace--activo' : 'navegacion-inferior__enlace'}>
-            <span className="navegacion-inferior__icono" aria-hidden="true">{item.icono}</span>
-            <span>{item.texto}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <aside className="menu-lateral">
+      <Logo />
+      <nav aria-label="Navegación principal">{enlaces}</nav>
+      <div className="menu-lateral__pie">
+        <Link to="/perfil" aria-current={location.pathname === '/perfil' ? 'page' : undefined}
+          className={location.pathname === '/perfil' ? 'navegacion__enlace navegacion__enlace--activo' : 'navegacion__enlace'}>
+          <span className="navegacion__icono" aria-hidden="true">♙</span><span>Mi perfil</span>
+        </Link>
+        <button type="button" className="navegacion__enlace menu-lateral__salir"
+          onClick={async () => { await salir(); navigate('/login', { replace: true }); }}>
+          <span className="navegacion__icono" aria-hidden="true">↪</span><span>Cerrar sesión</span>
+        </button>
+      </div>
+    </aside>
   );
 }
 

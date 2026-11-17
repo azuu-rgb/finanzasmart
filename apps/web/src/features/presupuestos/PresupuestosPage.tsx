@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { BarraProgreso, Dona, EncabezadoOscuro, EtiquetaEstado, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -99,6 +100,7 @@ function FormularioNuevo({
           min="1"
           max="100"
           step="1"
+          inputMode="numeric"
           ayuda="Por defecto, 90 %."
           error={errors.umbralAlertaPct?.message}
           {...register('umbralAlertaPct')}
@@ -132,6 +134,7 @@ function FormularioEdicion({
         type="number"
         min="0.01"
         step="0.01"
+        inputMode="decimal"
         error={errors.limite?.message}
         {...register('limite')}
       />
@@ -211,7 +214,7 @@ export default function PresupuestosPage() {
   return (
     <div className="aplicacion-movil">
       <EncabezadoOscuro titulo="Presupuestos" detalle={periodoLegible} />
-      <main className="aplicacion-movil__contenido presupuestos">
+      <main id="contenido-principal" className="aplicacion-movil__contenido presupuestos">
         <section className="panel presupuestos__filtros" aria-label="Filtros de presupuesto">
           {tienePersonalYFamiliar ? (
             <div className="campo">
@@ -243,15 +246,17 @@ export default function PresupuestosPage() {
           </div>
         ) : null}
 
-        {mostrarFormulario && !esEditorFamiliar ? (
-          <FormularioNuevo
-            categorias={categorias}
-            periodo={periodo}
-            espacioId={espacioId}
-            alCrear={crearCompleto}
-            cancelar={() => setMostrarFormulario(false)}
-          />
-        ) : null}
+        <DialogoResponsivo abierto={mostrarFormulario && !esEditorFamiliar} alCerrar={() => setMostrarFormulario(false)} titulo="Nuevo presupuesto">
+          {mostrarFormulario && !esEditorFamiliar ? (
+            <FormularioNuevo
+              categorias={categorias}
+              periodo={periodo}
+              espacioId={espacioId}
+              alCrear={crearCompleto}
+              cancelar={() => setMostrarFormulario(false)}
+            />
+          ) : null}
+        </DialogoResponsivo>
 
         <section className="panel" aria-labelledby="resumen-presupuestos">
           <h2 id="resumen-presupuestos">Resumen del mes</h2>
@@ -287,11 +292,13 @@ export default function PresupuestosPage() {
                           <EtiquetaEstado porcentaje={porcentaje} />
                         </div>
                         {editandoId === presupuesto.id
-                          ? <FormularioEdicion
-                            presupuesto={presupuesto}
-                            guardar={(limite) => guardarLimite(presupuesto.id, limite)}
-                            cancelar={() => setEditandoId(null)}
-                          />
+                          ? <DialogoResponsivo abierto alCerrar={() => setEditandoId(null)} titulo={`Editar ${presupuesto.categoriaNombre}`}>
+                            <FormularioEdicion
+                              presupuesto={presupuesto}
+                              guardar={(limite) => guardarLimite(presupuesto.id, limite)}
+                              cancelar={() => setEditandoId(null)}
+                            />
+                          </DialogoResponsivo>
                           : <div className="presupuesto__resumen">
                             <span>{dinero(presupuesto.gastado, moneda)} de {dinero(presupuesto.limite, moneda)}</span>
                             {!esEditorFamiliar

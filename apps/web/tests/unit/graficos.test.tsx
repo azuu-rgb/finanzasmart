@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
+
+vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: () => ({ salir: vi.fn() }) }));
 import {
   Anillo, BarraApilada, BarraProgreso, BarrasMensuales, Dona, EtiquetaEstado,
   LineaAcumulada, NavegacionInferior, estadoPresupuesto,

@@ -11,7 +11,7 @@ export function Logo() {
 
 export function Tarjeta({ children, ancho = 'normal' }: { children: ReactNode; ancho?: 'normal' | 'ancho' }) {
   return (
-    <main className="pantalla">
+    <main id="contenido-principal" className="pantalla">
       <section className={`tarjeta ${ancho === 'ancho' ? 'tarjeta--ancha' : ''}`}>{children}</section>
     </main>
   );

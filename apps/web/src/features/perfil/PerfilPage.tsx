@@ -93,7 +93,7 @@ export default function PerfilPage() {
   return (
     <div className="aplicacion-movil">
       <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias" />
-      <main className="aplicacion-movil__contenido">
+      <main id="contenido-principal" className="aplicacion-movil__contenido">
         <DatosPersonales />
         <CambioContrasena />
       </main>

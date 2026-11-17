@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { Anillo, BarraProgreso, EncabezadoOscuro, EtiquetaEstadoMeta, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -181,7 +182,7 @@ function FormularioEdicion({
       {aviso ? <Alerta>{aviso}</Alerta> : null}
       <form className="metas__edicion" noValidate onSubmit={enviar}>
         <Campo etiqueta="Nombre" maxLength={80} error={errors.nombre?.message} {...register('nombre')} />
-        <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" error={errors.montoObjetivo?.message}
+        <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" inputMode="decimal" error={errors.montoObjetivo?.message}
           {...register('montoObjetivo')} />
         <Campo etiqueta="Fecha límite" type="date" min={fechaMinimaMeta()} error={errors.fechaLimite?.message}
           {...register('fechaLimite')} />
@@ -208,6 +209,7 @@ export default function MetasPage() {
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [aportandoId, setAportandoId] = useState<string | null>(null);
+  const [mostrarNuevaMeta, setMostrarNuevaMeta] = useState(false);
   const [historialId, setHistorialId] = useState<string | null>(null);
   const [historial, setHistorial] = useState<Record<string, Aporte[]>>({});
   const [cargandoHistorialId, setCargandoHistorialId] = useState<string | null>(null);
@@ -328,7 +330,7 @@ export default function MetasPage() {
           <BarraProgreso porcentaje={totalObjetivos ? totalAhorrado / totalObjetivos * 100 : 0} etiqueta="Avance total de metas" />
         </div>
       </EncabezadoOscuro>
-      <main className="aplicacion-movil__contenido metas">
+      <main id="contenido-principal" className="aplicacion-movil__contenido metas">
         {tienePersonalYFamiliar ? (
           <section className="panel metas__filtros">
             <div className="campo">
@@ -346,7 +348,19 @@ export default function MetasPage() {
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {soloConsulta ? <Alerta tipo="info">Tu rol solo permite consultar las metas</Alerta> : null}
 
-        {!soloConsulta && espacioId ? <div className="meta-nueva"><FormularioNuevaMeta espacioId={espacioId} guardar={alCrear} /></div> : null}
+        {!soloConsulta && espacioId ? (
+          <section className="meta-nueva">
+            <button type="button" className="meta-nueva__tarjeta" onClick={() => setMostrarNuevaMeta(true)}>
+              <span aria-hidden="true">＋</span><strong>Nueva meta</strong>
+            </button>
+            <DialogoResponsivo abierto={mostrarNuevaMeta} alCerrar={() => setMostrarNuevaMeta(false)} titulo="Nueva meta">
+              {mostrarNuevaMeta ? <FormularioNuevaMeta espacioId={espacioId} guardar={async () => {
+                setMostrarNuevaMeta(false);
+                await alCrear();
+              }} /> : null}
+            </DialogoResponsivo>
+          </section>
+        ) : null}
 
         <section className="panel" aria-labelledby="mis-metas">
           <h2 id="mis-metas">Mis metas</h2>
@@ -360,15 +374,17 @@ export default function MetasPage() {
                   return (
                     <li className="meta" key={meta.id}>
                       {editandoId === meta.id ? (
-                        <FormularioEdicion
-                          meta={meta}
-                          guardar={(datos) => actualizar(meta.id, {
-                            nombre: datos.nombre.trim(),
-                            montoObjetivo: Number(datos.montoObjetivo),
-                            fechaLimite: datos.fechaLimite,
-                          })}
-                          cancelar={() => setEditandoId(null)}
-                        />
+                        <DialogoResponsivo abierto alCerrar={() => setEditandoId(null)} titulo={`Editar ${meta.nombre}`}>
+                          <FormularioEdicion
+                            meta={meta}
+                            guardar={(datos) => actualizar(meta.id, {
+                              nombre: datos.nombre.trim(),
+                              montoObjetivo: Number(datos.montoObjetivo),
+                              fechaLimite: datos.fechaLimite,
+                            })}
+                            cancelar={() => setEditandoId(null)}
+                          />
+                        </DialogoResponsivo>
                       ) : (
                         <>
                           <div className="meta__encabezado">
@@ -419,12 +435,14 @@ export default function MetasPage() {
                             </Boton>
                           </div>
                           {aportandoId === meta.id ? (
+                            <DialogoResponsivo abierto alCerrar={() => setAportandoId(null)} titulo={`Aportar a ${meta.nombre}`}>
                             <FormularioAporte
                               metaId={meta.id}
                               registrar={registrarAporte}
                               alRegistrar={recibirAporte}
                               alError={(error) => void manejarErrorAporte(error)}
                             />
+                            </DialogoResponsivo>
                           ) : null}
                           {historialId === meta.id ? (
                             <div className="meta__historial" role="region" aria-label={`Historial de aportes de ${meta.nombre}`}>

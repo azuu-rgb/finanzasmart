@@ -16,6 +16,7 @@ const InvitacionPage = lazy(() => import('../features/familia/InvitacionPage'));
 export default function App() {
   return (
     <Suspense fallback={<main className="pantalla"><p className="cargando" role="status">Cargando…</p></main>}>
+      <a className="saltar-contenido" href="#contenido-principal">Saltar al contenido</a>
       <Routes>
         <Route element={<SoloInvitados />}>
           <Route path="/login" element={<LoginPage />} />
