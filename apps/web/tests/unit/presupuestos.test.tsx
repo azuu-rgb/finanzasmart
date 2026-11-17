@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/http/client';
 import { Presupuesto } from '../../src/features/presupuestos/api';
 import { presupuestoSchema } from '../../src/features/presupuestos/validacion';
@@ -126,8 +126,10 @@ describe('PresupuestosPage', () => {
 
     const error = await screen.findByRole('alert');
     expect(error).toHaveTextContent('Ya existe un presupuesto para esa categoría y mes');
-    expect(error).toHaveAttribute('id', 'categoria-error');
-    expect(screen.getByLabelText('Categoría de gasto')).toHaveAttribute('aria-invalid', 'true');
+    const categoria = screen.getByLabelText('Categoría de gasto');
+    expect(error.id).not.toBe('');
+    expect(categoria).toHaveAttribute('aria-describedby', error.id);
+    expect(categoria).toHaveAttribute('aria-invalid', 'true');
   });
 
   it.each([
@@ -209,5 +211,25 @@ describe('PresupuestosPage · errores y periodos', () => {
     resolverVieja([presupuesto(50)]);
     await waitFor(() => expect(screen.queryByText('Cargando presupuestos…')).not.toBeInTheDocument());
     expect(screen.queryByText('Alimentación')).not.toBeInTheDocument();
+  });
+});
+
+describe('PresupuestosPage · fechas y botón de añadir', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 17, 10)); });
+  afterEach(() => vi.useRealTimers());
+
+  it('muestra "Noviembre 2026" en el encabezado y en el selector, y pide "2026-11" a la API', async () => {
+    montar();
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-11'));
+    expect(screen.getByRole('banner')).toHaveTextContent('Noviembre 2026');
+    expect(screen.getByLabelText('Mes')).toHaveDisplayValue('Noviembre 2026');
+    expect(document.body).not.toHaveTextContent('2026-11');
+  });
+
+  it('el botón de añadir está en la barra de herramientas junto a los selectores', async () => {
+    montar();
+    const boton = await screen.findByRole('button', { name: 'Nuevo presupuesto' });
+    expect(boton).toHaveClass('boton-anadir');
+    expect(boton.closest('.barra-herramientas')).toContainElement(screen.getByLabelText('Mes'));
   });
 });

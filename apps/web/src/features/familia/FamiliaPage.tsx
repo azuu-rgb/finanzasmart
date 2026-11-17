@@ -6,6 +6,9 @@ import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
+import { Selector } from '../../shared/ui/Selector';
+import { BotonAnadir } from '../../shared/ui/BotonAnadir';
+import { Fecha } from '../../shared/ui/Fecha';
 import { BarraApilada, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia } from './api';
@@ -13,10 +16,6 @@ import { crearFamiliaSchema, CrearFamiliaFormulario, invitarSchema, InvitarFormu
 
 function nombreRol(rol: RolFamilia) {
   return { ADMIN: 'Administrador', EDITOR: 'Integrante', LECTOR: 'Lector' }[rol];
-}
-
-function fechaCorta(valor: string) {
-  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(new Date(valor));
 }
 
 function diasRestantes(valor: string) {
@@ -91,14 +90,10 @@ function FormularioInvitar({ familiaId, alInvitar }: {
       <form className="familia__formulario" noValidate onSubmit={enviar}>
         <Campo id="correo-invitacion" etiqueta="Correo electrónico" type="email" autoComplete="email" inputMode="email"
           error={errors.correo?.message} {...register('correo')} />
-        <div className="campo">
-          <label htmlFor="rol-invitacion">Rol</label>
-          <select id="rol-invitacion" aria-invalid={!!errors.rol} {...register('rol')}>
-            <option value="EDITOR">Integrante</option>
-            <option value="LECTOR">Lector</option>
-          </select>
-          {errors.rol?.message ? <p className="campo__error" role="alert">{errors.rol.message}</p> : null}
-        </div>
+        <Selector id="rol-invitacion" etiqueta="Rol" error={errors.rol?.message} {...register('rol')}>
+          <option value="EDITOR">Integrante</option>
+          <option value="LECTOR">Lector</option>
+        </Selector>
         <Boton type="submit" cargando={isSubmitting}>Invitar</Boton>
       </form>
     </section>
@@ -237,9 +232,7 @@ export default function FamiliaPage() {
             </section>
             {puedeInvitar ? (
               <div className="familia__invitaciones-columna">
-                <Boton className="familia__invitar-cta" onClick={() => setMostrarInvitacion(true)}>
-                  <span aria-hidden="true">＋</span> Invitar integrante
-                </Boton>
+                <BotonAnadir etiqueta="Invitar integrante" className="familia__invitar-cta" onClick={() => setMostrarInvitacion(true)} />
                 <DialogoResponsivo abierto={mostrarInvitacion} alCerrar={() => setMostrarInvitacion(false)} titulo="Invitar integrante">
                   {mostrarInvitacion ? <FormularioInvitar familiaId={familia.id} alInvitar={invitarIntegrante} /> : null}
                 </DialogoResponsivo>
@@ -252,7 +245,7 @@ export default function FamiliaPage() {
                         <li key={invitacion.id}>
                           <div>
                             <strong>{invitacion.correo}</strong>
-                            <span className="familia__detalle">{nombreRol(invitacion.rol)} · Vence en {diasRestantes(invitacion.expiraEn)} días ({fechaCorta(invitacion.expiraEn)})</span>
+                            <span className="familia__detalle">{nombreRol(invitacion.rol)} · Vence en {diasRestantes(invitacion.expiraEn)} días (<Fecha valor={invitacion.expiraEn} />)</span>
                           </div>
                           <Boton variante="peligro" tamano="compacto" aria-label={`Cancelar invitación de ${invitacion.correo}`}
                             onClick={() => setPorCancelar({ id: invitacion.id, correo: invitacion.correo })}>Cancelar</Boton>

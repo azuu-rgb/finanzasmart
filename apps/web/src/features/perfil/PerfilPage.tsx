@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { Selector } from '../../shared/ui/Selector';
 import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { actualizarPerfil, cambiarContrasena, obtenerPerfil } from './api';
@@ -47,12 +48,9 @@ function DatosPersonales() {
         <Campo etiqueta="Nombres" autoComplete="given-name" error={errors.nombres?.message} {...register('nombres')} />
         <Campo etiqueta="Apellidos" autoComplete="family-name" error={errors.apellidos?.message} {...register('apellidos')} />
         <Campo etiqueta="Teléfono" type="tel" autoComplete="tel" inputMode="tel" error={errors.telefono?.message} {...register('telefono')} />
-        <div className="campo">
-          <label htmlFor="moneda">Moneda preferida</label>
-          <select id="moneda" {...register('monedaCodigo')}>
-            {MONEDAS.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
-          </select>
-        </div>
+        <Selector id="moneda" etiqueta="Moneda preferida" error={errors.monedaCodigo?.message} {...register('monedaCodigo')}>
+          {MONEDAS.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
+        </Selector>
         <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
       </form>
     </section>

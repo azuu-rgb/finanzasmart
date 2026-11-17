@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ salir: vi.fn(), listarPresupuestos: vi.fn(), listarMetas: vi.fn() }));
 vi.mock('../../src/features/auth/AuthContext', () => ({
@@ -99,5 +99,25 @@ describe('InicioPage: controles', () => {
     await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(1));
     fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '' } });
     expect(mocks.listarPresupuestos).not.toHaveBeenCalledWith('personal-1', '');
+  });
+});
+
+describe('InicioPage: selector de mes legible', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 17, 10));
+    mocks.listarPresupuestos.mockResolvedValue([]);
+    mocks.listarMetas.mockResolvedValue([]);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('muestra "Noviembre 2026" en el encabezado oscuro', async () => {
+    mostrarInicio();
+    await screen.findByRole('heading', { name: 'Tus metas' });
+    const selector = screen.getByLabelText('Mes');
+    expect(selector).toHaveDisplayValue('Noviembre 2026');
+    expect(selector.closest('.selector')).toHaveClass('selector--sobre-oscuro');
+    expect(mocks.listarPresupuestos).toHaveBeenCalledWith('personal-1', '2026-11');
   });
 });

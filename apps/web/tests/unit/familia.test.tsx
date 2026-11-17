@@ -217,3 +217,22 @@ describe('FamiliaPage · cancelar invitación', () => {
     expect(screen.getByRole('button', { name: /Invitar integrante/ })).toHaveClass('boton', 'boton--primario');
   });
 });
+
+describe('FamiliaPage · fechas y botón de invitar', () => {
+  it('muestra el vencimiento de la invitación con el nombre del mes', async () => {
+    renderFamilia([espacioFamiliar], {
+      ...familia,
+      invitacionesPendientes: [{ id: 'inv-1', correo: 'beto@gmail.com', rol: 'EDITOR', creadaEn: '2099-12-13T18:00:00Z', expiraEn: '2099-12-20T18:00:00Z' }],
+    });
+    expect(await screen.findByText('20 dic 2099')).toHaveClass('fecha');
+    expect(document.body).not.toHaveTextContent('2099-12-20');
+  });
+
+  it('"Invitar integrante" usa el botón compartido y conserva su acción', async () => {
+    renderFamilia([espacioFamiliar], familia);
+    const boton = await screen.findByRole('button', { name: 'Invitar integrante' });
+    expect(boton).toHaveClass('boton-anadir');
+    await userEvent.click(boton);
+    expect(screen.getByRole('dialog', { name: 'Invitar integrante' })).toBeInTheDocument();
+  });
+});

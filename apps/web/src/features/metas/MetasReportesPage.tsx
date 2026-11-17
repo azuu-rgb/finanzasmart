@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alerta, Boton } from '../../shared/ui/ui';
+import { Selector } from '../../shared/ui/Selector';
+import { AyudaFecha, Fecha } from '../../shared/ui/Fecha';
 import { Anillo, EncabezadoOscuro, LineaAcumulada, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { listarMetas, listarReportesMetas, Meta, ReporteMeta } from './api';
@@ -12,19 +14,6 @@ function dinero(cantidad: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency', currency: moneda, minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format(cantidad);
-}
-
-function fechaLegible(fecha: string | null) {
-  if (!fecha) return 'Sin fecha límite';
-  return new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${fecha.slice(0, 10)}T12:00:00Z`));
-}
-
-function fechaEvento(fecha: string) {
-  return new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${fecha.slice(0, 10)}T12:00:00Z`));
 }
 
 function obtenerEstado(reporte: ReporteMeta, hoy = new Date()): { texto: string; icono: string } {
@@ -182,43 +171,38 @@ export default function MetasReportesPage() {
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido metas-reportes">
         <section className="panel metas-reportes__filtros" aria-label="Filtros del reporte">
-          {espacios.length > 1 ? <div className="campo">
-            <label htmlFor="reporte-espacio">Espacio</label>
-            <select id="reporte-espacio" value={espacioId} onChange={(evento) => cambiarEspacio(evento.target.value)}>
+          {espacios.length > 1 ? (
+            <Selector id="reporte-espacio" etiqueta="Espacio" value={espacioId} onChange={(evento) => cambiarEspacio(evento.target.value)}>
               {espacios.map((espacio) => <option key={espacio.id} value={espacio.id}>
                 {espacio.tipo === 'PERSONAL' ? 'Personal' : espacio.familia_nombre}
               </option>)}
-            </select>
-          </div> : null}
-          <div className="campo">
-            <label htmlFor="reporte-meta">Meta</label>
-            <select id="reporte-meta" value={metaId} onChange={(evento) => { setMetaId(evento.target.value); setLimitesVisibles({}); }}>
-              <option value="">Todas las metas</option>
-              {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
-            </select>
-          </div>
+            </Selector>
+          ) : null}
+          <Selector id="reporte-meta" etiqueta="Meta" value={metaId} onChange={(evento) => { setMetaId(evento.target.value); setLimitesVisibles({}); }}>
+            <option value="">Todas las metas</option>
+            {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
+          </Selector>
           <div className="campo">
             <label htmlFor="reporte-desde">Desde</label>
-            <input id="reporte-desde" type="date" value={desde} onChange={(evento) => {
+            <input id="reporte-desde" type="date" value={desde} aria-describedby="reporte-desde-ayuda" onChange={(evento) => {
               setDesde(evento.target.value);
               setLimitesVisibles({});
             }} />
+            <p id="reporte-desde-ayuda" className="campo__ayuda"><AyudaFecha prefijo="Desde el" valor={desde} /></p>
           </div>
           <div className="campo">
             <label htmlFor="reporte-hasta">Hasta</label>
-            <input id="reporte-hasta" type="date" value={hasta} onChange={(evento) => {
+            <input id="reporte-hasta" type="date" value={hasta} aria-describedby="reporte-hasta-ayuda" onChange={(evento) => {
               setHasta(evento.target.value);
               setLimitesVisibles({});
             }} />
+            <p id="reporte-hasta-ayuda" className="campo__ayuda"><AyudaFecha prefijo="Hasta el" valor={hasta} /></p>
           </div>
-          <div className="campo">
-            <label htmlFor="reporte-estado">Estado</label>
-            <select id="reporte-estado" value={estado} onChange={(evento) => { setEstado(evento.target.value as EstadoFiltro); setLimitesVisibles({}); }}>
-              <option value="ACTIVAS">Activas</option>
-              <option value="LOGRADAS">Logradas</option>
-              <option value="TODAS">Todas</option>
-            </select>
-          </div>
+          <Selector id="reporte-estado" etiqueta="Estado" value={estado} onChange={(evento) => { setEstado(evento.target.value as EstadoFiltro); setLimitesVisibles({}); }}>
+            <option value="ACTIVAS">Activas</option>
+            <option value="LOGRADAS">Logradas</option>
+            <option value="TODAS">Todas</option>
+          </Selector>
           <Boton variante="secundario" className="metas-reportes__exportar" onClick={() => descargarCSV(reportesOrdenados.map((reporte) => ({
             ...reporte,
             eventos: reporte.eventos.slice(0, limitesVisibles[reporte.meta.id] ?? 20),
@@ -257,7 +241,7 @@ export default function MetasReportesPage() {
                       <h2 id={`titulo-${meta.id}`} tabIndex={-1}>{meta.nombre}</h2>
                       <p className="metas-reportes__estado"><span aria-hidden="true">{estadoMeta.icono}</span> {estadoMeta.texto}</p>
                       <p>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</p>
-                      <p>Fecha límite: {fechaLegible(meta.fechaLimite)}</p>
+                      <p>Fecha límite: <Fecha valor={meta.fechaLimite} vacio="Sin fecha límite" /></p>
                     </div>
                     <Anillo porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`} />
                   </header>
@@ -265,7 +249,7 @@ export default function MetasReportesPage() {
                     <div><dt>Total aportado</dt><dd>{dinero(resumen.totalAportado, moneda)}</dd></div>
                     <div><dt>Aportes realizados</dt><dd>{resumen.aportesRealizados}</dd></div>
                     <div><dt>Promedio por aporte</dt><dd>{resumen.promedioPorAporte === null ? 'No disponible' : dinero(resumen.promedioPorAporte, moneda)}</dd></div>
-                    <div><dt>Último aporte</dt><dd>{resumen.ultimoAporte ? fechaLegible(resumen.ultimoAporte) : 'No disponible'}</dd></div>
+                    <div><dt>Último aporte</dt><dd><Fecha valor={resumen.ultimoAporte} vacio="No disponible" /></dd></div>
                     <div><dt>Lo que falta</dt><dd>{dinero(meta.restante, moneda)}</dd></div>
                     {meta.fechaLimite ? <div><dt>Ritmo sugerido por mes</dt><dd>{dinero(ritmo, moneda)}</dd></div> : null}
                   </dl>
@@ -287,7 +271,7 @@ export default function MetasReportesPage() {
                           <th scope="col">Integrante</th><th scope="col">Acumulado</th>
                         </tr></thead>
                         <tbody>{eventosVisibles.map((evento) => <tr key={evento.id}>
-                          <td>{fechaEvento(evento.fecha)}</td>
+                          <td><Fecha valor={evento.fecha} /></td>
                           <td>{evento.tipo === 'APORTE' ? 'Aporte' : evento.tipo === 'CREADA' ? 'Meta creada' : evento.tipo === 'LOGRADA' ? 'Meta lograda' : `Meta actualizada${evento.cambios.length ? ` · ${evento.cambios.map(nombreCampo).join(', ')}` : ''}`}</td>
                           <td>{evento.monto === null ? '—' : dinero(evento.monto, moneda)}</td>
                           <td>{evento.integrante || 'No disponible'}</td>
@@ -297,7 +281,7 @@ export default function MetasReportesPage() {
                       <ul className="metas-reportes__tarjetas-evento" aria-label={`Eventos de ${meta.nombre}`}>
                         {eventosVisibles.map((evento) => <li key={evento.id}>
                           <strong>{evento.tipo === 'APORTE' ? 'Aporte' : evento.tipo === 'CREADA' ? 'Meta creada' : evento.tipo === 'LOGRADA' ? 'Meta lograda' : 'Meta actualizada'}</strong>
-                          <time dateTime={evento.fecha}>{fechaEvento(evento.fecha)}</time>
+                          <Fecha valor={evento.fecha} />
                           {evento.monto !== null ? <span>{dinero(evento.monto, moneda)}</span> : null}
                           <span>{evento.integrante || 'No disponible'}</span>
                           {evento.acumuladoDespues !== null ? <span>Acumulado: {dinero(evento.acumuladoDespues, moneda)}</span> : null}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../features/auth/AuthContext';
 import { Logo } from '../ui';
+import { formatearMes, SIN_FECHA } from '../../format/fechas';
 import { useMediaQuery } from '../useMediaQuery';
 import './graficos.css';
 
@@ -130,13 +131,10 @@ export interface PuntoAcumulado {
   acumulado: number;
 }
 
-const FORMATO_MES_ANIO = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-
-/** "2026-11-16" o "2026-11" → "noviembre de 2026". Otros textos se muestran tal cual. */
-export function mesYAnio(fecha: string) {
-  const partes = /^(\d{4})-(\d{2})(?:-\d{2})?/.exec(fecha);
-  if (!partes) return fecha;
-  return FORMATO_MES_ANIO.format(new Date(Date.UTC(Number(partes[1]), Number(partes[2]) - 1, 15)));
+/** Eje de la gráfica: fechas ISO → "Noviembre 2026"; etiquetas que no son fecha se muestran tal cual. */
+function etiquetaEje(fecha: string) {
+  const texto = formatearMes(fecha);
+  return texto === SIN_FECHA ? fecha : texto;
 }
 
 export function LineaAcumulada({ aportes, plan, objetivo }: {
@@ -165,9 +163,9 @@ export function LineaAcumulada({ aportes, plan, objetivo }: {
             <circle cx={escalaX(indice, aportes.length)} cy={escalaY(punto.acumulado)} r="4" className="grafico-linea__punto" />
             <text x={Math.min(260, escalaX(indice, aportes.length) + 8)} y={escalaY(punto.acumulado) - 7} className="grafico-linea__etiqueta">{punto.acumulado}</text>
           </g> : null)}
-        <text x="28" y="143" className="grafico-eje__texto">{mesYAnio(aportes[0].fecha)}</text>
-        {mesYAnio(aportes[0].fecha) !== mesYAnio(aportes.at(-1)?.fecha ?? '')
-          ? <text x="300" y="143" textAnchor="end" className="grafico-eje__texto">{mesYAnio(aportes.at(-1)?.fecha ?? '')}</text>
+        <text x="28" y="143" className="grafico-eje__texto fecha">{etiquetaEje(aportes[0].fecha)}</text>
+        {etiquetaEje(aportes[0].fecha) !== etiquetaEje(aportes.at(-1)?.fecha ?? '')
+          ? <text x="300" y="143" textAnchor="end" className="grafico-eje__texto fecha">{etiquetaEje(aportes.at(-1)?.fecha ?? '')}</text>
           : null}
       </svg>
       <figcaption className="grafico-leyenda">
@@ -294,7 +292,7 @@ export function NavegacionInferior() {
 
 export function EncabezadoOscuro({ titulo, detalle, regreso, acciones, children, className = '' }: {
   titulo: string;
-  detalle?: string;
+  detalle?: React.ReactNode;
   regreso?: string;
   acciones?: React.ReactNode;
   children?: React.ReactNode;

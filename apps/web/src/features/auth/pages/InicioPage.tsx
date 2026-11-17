@@ -8,11 +8,8 @@ import {
 } from '../../../shared/ui/graficos';
 import { listarPresupuestos, Presupuesto } from '../../presupuestos/api';
 import { listarMetas, Meta } from '../../metas/api';
-
-function mesActual() {
-  const ahora = new Date();
-  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
-}
+import { mesISO } from '../../../shared/format/fechas';
+import { SelectorMes } from '../../../shared/ui/Selector';
 
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(monto);
@@ -72,7 +69,7 @@ export default function InicioPage() {
   const { contexto, salir } = useAuth();
   const location = useLocation();
   const estado = (location.state ?? {}) as { bienvenida?: boolean; avisoFamilia?: string };
-  const [periodo, setPeriodo] = useState(mesActual);
+  const [periodo, setPeriodo] = useState(() => mesISO());
   const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
   const [metas, setMetas] = useState<Meta[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -118,11 +115,7 @@ export default function InicioPage() {
         titulo={`${estado.bienvenida ? 'Te damos la bienvenida' : 'Hola'}, ${contexto.usuario.nombres}`}
         acciones={(
           <div className="inicio__controles">
-            <div className="campo inicio__mes">
-              <label htmlFor="mes-inicio">Mes</label>
-              <input id="mes-inicio" type="month" value={periodo}
-                onChange={(evento) => { if (evento.target.value) setPeriodo(evento.target.value); }} />
-            </div>
+            <SelectorMes id="mes-inicio" variante="sobre-oscuro" claseContenedor="inicio__mes" valor={periodo} alCambiar={setPeriodo} />
             <MenuPerfil salir={salir} />
           </div>
         )}

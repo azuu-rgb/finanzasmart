@@ -4,6 +4,9 @@ import { useForm } from 'react-hook-form';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
+import { Selector, SelectorMes } from '../../shared/ui/Selector';
+import { BotonAnadir } from '../../shared/ui/BotonAnadir';
+import { formatearMes, mesISO } from '../../shared/format/fechas';
 import { BarraProgreso, Dona, EncabezadoOscuro, EtiquetaEstado, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -13,11 +16,6 @@ import {
 import {
   limiteSchema, presupuestoSchema, PresupuestoFormulario,
 } from './validacion';
-
-function mesActual() {
-  const ahora = new Date();
-  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
-}
 
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda }).format(monto);
@@ -75,16 +73,10 @@ function FormularioNuevo({
       <h2 id="crear-presupuesto">Nuevo presupuesto</h2>
       {aviso ? <Alerta>{aviso}</Alerta> : null}
       <form className="presupuestos__formulario" onSubmit={guardar} noValidate>
-        <div className="campo">
-          <label htmlFor="categoria">Categoría de gasto</label>
-          <select id="categoria" aria-invalid={!!errors.categoriaId} aria-describedby={errors.categoriaId ? 'categoria-error' : undefined} {...register('categoriaId')}>
-            <option value="">Elige una categoría</option>
-            {categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nombre}</option>)}
-          </select>
-          {errors.categoriaId?.message
-            ? <p id="categoria-error" className="campo__error" role="alert">{errors.categoriaId.message}</p>
-            : null}
-        </div>
+        <Selector id="categoria" etiqueta="Categoría de gasto" error={errors.categoriaId?.message} {...register('categoriaId')}>
+          <option value="">Elige una categoría</option>
+          {categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nombre}</option>)}
+        </Selector>
         <Campo
           etiqueta="Límite mensual"
           type="number"
@@ -167,7 +159,7 @@ export default function PresupuestosPage() {
   const tienePersonalYFamiliar = espacios.some((espacio) => espacio.tipo === 'PERSONAL')
     && espacios.some((espacio) => espacio.tipo === 'FAMILIAR');
   const [espacioId, setEspacioId] = useState(() => espacios.find((espacio) => espacio.tipo === 'PERSONAL')?.id ?? espacios[0]?.id ?? '');
-  const [periodo, setPeriodo] = useState(mesActual);
+  const [periodo, setPeriodo] = useState(() => mesISO());
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -181,9 +173,7 @@ export default function PresupuestosPage() {
   const esEditorFamiliar = espacio?.tipo === 'FAMILIAR' && espacio.rol !== 'ADMIN';
   const totalLimites = presupuestos.filter((p) => p.activo).reduce((suma, p) => suma + p.limite, 0);
   const totalGastado = presupuestos.filter((p) => p.activo).reduce((suma, p) => suma + p.gastado, 0);
-  const periodoLegible = periodo
-    ? new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${periodo}-01T12:00:00Z`))
-    : '';
+  const periodoLegible = formatearMes(periodo);
 
   const cargar = useCallback(async () => {
     // Si el usuario cambia de mes o espacio antes de que llegue la respuesta, solo vale la última solicitud.
@@ -230,38 +220,31 @@ export default function PresupuestosPage() {
   };
 
   return (
-    <div className="aplicacion-movil">
-      <EncabezadoOscuro titulo="Presupuestos" detalle={periodoLegible} />
+    <div className={`aplicacion-movil${!esEditorFamiliar ? ' aplicacion-movil--con-anadir' : ''}`}>
+      <EncabezadoOscuro titulo="Presupuestos" detalle={<span className="fecha">{periodoLegible}</span>} />
       <main id="contenido-principal" className="aplicacion-movil__contenido presupuestos">
-        <section className="panel presupuestos__filtros" aria-label="Filtros de presupuesto">
+        <section className="panel barra-herramientas presupuestos__filtros" aria-label="Filtros de presupuesto">
           {tienePersonalYFamiliar ? (
-            <div className="campo">
-              <label htmlFor="espacio">Espacio</label>
-              <select id="espacio" value={espacioId} onChange={(evento) => {
-                setEspacioId(evento.target.value);
-                setMostrarFormulario(false);
-                setEditandoId(null);
-              }}>
-                {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
-              </select>
+            <Selector id="espacio" etiqueta="Espacio" value={espacioId} onChange={(evento) => {
+              setEspacioId(evento.target.value);
+              setMostrarFormulario(false);
+              setEditandoId(null);
+            }}>
+              {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
+            </Selector>
+          ) : null}
+          <SelectorMes id="periodo" valor={periodo} alCambiar={setPeriodo} />
+          {!esEditorFamiliar ? (
+            <div className="barra-anadir">
+              <BotonAnadir etiqueta="Nuevo presupuesto" disabled={!espacioId} onClick={() => { setAviso(null); setMostrarFormulario(true); }} />
             </div>
           ) : null}
-          <div className="campo">
-            <label htmlFor="periodo">Mes</label>
-            <input id="periodo" type="month" value={periodo} onChange={(evento) => { if (evento.target.value) setPeriodo(evento.target.value); }} />
-          </div>
         </section>
 
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
 
         {esEditorFamiliar ? (
           <Alerta tipo="info">Solo el administrador de la familia puede crear o editar presupuestos</Alerta>
-        ) : null}
-
-        {!esEditorFamiliar && !mostrarFormulario ? (
-          <div className="presupuestos__nuevo presupuestos__nuevo-fijo">
-            <Boton onClick={() => { setAviso(null); setMostrarFormulario(true); }}><span aria-hidden="true">＋</span> Nuevo presupuesto</Boton>
-          </div>
         ) : null}
 
         <DialogoResponsivo abierto={mostrarFormulario && !esEditorFamiliar} alCerrar={() => setMostrarFormulario(false)} titulo="Nuevo presupuesto">

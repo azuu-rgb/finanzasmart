@@ -7,6 +7,7 @@ import { Alerta, Boton, Campo, Logo, Tarjeta } from '../../../shared/ui/ui';
 import { iniciarSesion } from '../api';
 import { useAuth } from '../AuthContext';
 import { rutaDeRetorno } from '../returnTo';
+import { formatearHora } from '../../../shared/format/fechas';
 import { LoginForm, loginSchema } from '../validacion';
 
 export default function LoginPage() {
@@ -32,8 +33,8 @@ export default function LoginPage() {
         nav(`/verificar${volverQuery}`, { state: { correo: d.correo.trim().toLowerCase(), pendiente: true } }); return;
       }
       if (e instanceof ApiError && e.codigo === 'CUENTA_BLOQUEADA') {
-        const hasta = e.extra.bloqueadoHasta ? new Date(e.extra.bloqueadoHasta).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : null;
-        setError(`Cuenta bloqueada temporalmente por demasiados intentos${hasta ? `. Podrás reintentar a las ${hasta}` : ''}.`);
+        const hasta = e.extra.bloqueadoHasta ? formatearHora(e.extra.bloqueadoHasta) : null;
+        setError(`Cuenta bloqueada temporalmente por demasiados intentos${hasta && hasta !== '—' ? `. Podrás reintentar a las ${hasta}` : ''}.`);
         return;
       }
       setError(e instanceof Error ? e.message : 'Ocurrió un error inesperado');

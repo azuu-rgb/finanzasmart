@@ -4,15 +4,11 @@ import { registrarAporte, obtenerMeta, MetaDetalle } from './api';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { hoyMeta } from './validacion';
+import { AyudaFecha, Fecha } from '../../shared/ui/Fecha';
 import { Anillo, EncabezadoOscuro, EtiquetaEstadoMeta, LineaAcumulada, NavegacionInferior } from '../../shared/ui/graficos';
 
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(monto);
-}
-
-function fechaLegible(fecha: string | null) {
-  if (!fecha) return 'Sin fecha límite';
-  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${fecha}T12:00:00Z`));
 }
 
 function mesesHasta(fecha: string) {
@@ -109,7 +105,7 @@ export default function MetaDetallePage() {
   const meses = meta.fechaLimite ? mesesHasta(meta.fechaLimite) : null;
   return (
     <div className="aplicacion-movil">
-      <EncabezadoOscuro titulo={meta.nombre} regreso="/metas" detalle={fechaLegible(meta.fechaLimite)}>
+      <EncabezadoOscuro titulo={meta.nombre} regreso="/metas" detalle={<Fecha valor={meta.fechaLimite} formato="larga" vacio="Sin fecha límite" />}>
         <div className="meta-detalle__encabezado">
           <Anillo porcentaje={meta.porcentaje} tamano={84} etiqueta={`Progreso de ${meta.nombre}`} />
           <div>
@@ -136,7 +132,7 @@ export default function MetaDetallePage() {
               {[...meta.aportes].sort((a, b) => b.fechaAporte.localeCompare(a.fechaAporte)).slice(0, 5).map((aporte) => (
                 <li key={aporte.id}>
                   <span className="meta-detalle__avatar" aria-hidden="true">·</span>
-                  <span><strong>Integrante no disponible</strong><small>{fechaLegible(aporte.fechaAporte)}</small></span>
+                  <span><strong>Integrante no disponible</strong><small><Fecha valor={aporte.fechaAporte} /></small></span>
                   <strong>+{dinero(aporte.monto, moneda)}</strong>
                 </li>
               ))}
@@ -155,6 +151,7 @@ export default function MetaDetallePage() {
                 <Campo ref={montoRef} etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal" value={monto}
                   error={errorMonto ?? undefined} onChange={(evento) => setMonto(evento.target.value)} />
                 <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()} value={fecha}
+                  ayuda={<AyudaFecha prefijo="Se registrará el" valor={fecha} />}
                   onChange={(evento) => setFecha(evento.target.value)} />
                 <Boton type="submit" cargando={guardando}>Guardar aporte</Boton>
               </form>

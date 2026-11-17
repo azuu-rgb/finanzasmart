@@ -6,6 +6,9 @@ import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
 import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
+import { Selector } from '../../shared/ui/Selector';
+import { BotonAnadir } from '../../shared/ui/BotonAnadir';
+import { AyudaFecha, Fecha } from '../../shared/ui/Fecha';
 import { Anillo, BarraProgreso, EncabezadoOscuro, EtiquetaEstadoMeta, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -21,13 +24,6 @@ function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency', currency: moneda, minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format(monto);
-}
-
-function fechaLegible(fecha: string | null) {
-  if (!fecha) return 'Sin fecha límite';
-  return new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${fecha}T12:00:00Z`));
 }
 
 function mensajeError(error: unknown) {
@@ -49,7 +45,7 @@ function FormularioAporte({
   alError: (error: unknown) => void;
 }) {
   const [aviso, setAviso] = useState<string | null>(null);
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<AporteFormulario>({
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<AporteFormulario>({
     resolver: zodResolver(aporteSchema),
     defaultValues: { monto: '', fechaAporte: hoyMeta(), nota: '' },
   });
@@ -77,6 +73,7 @@ function FormularioAporte({
         <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal"
           error={errors.monto?.message} {...register('monto')} />
         <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()}
+          ayuda={<AyudaFecha prefijo="Se registrará el" valor={watch('fechaAporte')} />}
           error={errors.fechaAporte?.message} {...register('fechaAporte')} />
         <Campo etiqueta="Nota (opcional)" maxLength={200} error={errors.nota?.message}
           {...register('nota')} />
@@ -95,7 +92,7 @@ function FormularioNuevaMeta({
   guardar: (datos: MetaFormulario) => Promise<void>;
 }) {
   const {
-    register, handleSubmit, reset, setError, clearErrors, formState: { errors, isSubmitting },
+    register, handleSubmit, reset, setError, clearErrors, watch, formState: { errors, isSubmitting },
   } = useForm<MetaFormulario>({
     resolver: zodResolver(metaSchema),
     defaultValues: { nombre: '', montoObjetivo: '', fechaLimite: '', descripcion: '' },
@@ -141,6 +138,7 @@ function FormularioNuevaMeta({
         <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" inputMode="decimal"
           error={errors.montoObjetivo?.message} {...register('montoObjetivo')} />
         <Campo etiqueta="Fecha límite" type="date" min={fechaMinimaMeta()}
+          ayuda={<AyudaFecha prefijo="Vence el" valor={watch('fechaLimite')} />}
           error={errors.fechaLimite?.message} {...register('fechaLimite')} />
         <Campo etiqueta="Descripción (opcional)" maxLength={200} error={errors.descripcion?.message}
           {...register('descripcion')} />
@@ -160,7 +158,7 @@ function FormularioEdicion({
   cancelar: () => void;
 }) {
   const [aviso, setAviso] = useState<string | null>(null);
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<EditarMetaFormulario>({
+  const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm<EditarMetaFormulario>({
     resolver: zodResolver(editarMetaSchema),
     defaultValues: {
       nombre: meta.nombre,
@@ -193,6 +191,7 @@ function FormularioEdicion({
         <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" inputMode="decimal" error={errors.montoObjetivo?.message}
           {...register('montoObjetivo')} />
         <Campo etiqueta="Fecha límite" type="date" min={fechaMinimaMeta()} error={errors.fechaLimite?.message}
+          ayuda={<AyudaFecha prefijo="Vence el" valor={watch('fechaLimite')} />}
           {...register('fechaLimite')} />
         <div className="metas__formulario-acciones">
           <Boton type="submit" cargando={isSubmitting}>Guardar cambios</Boton>
@@ -341,54 +340,45 @@ export default function MetasPage() {
   };
 
   return (
-    <div className="aplicacion-movil">
+    <div className={`aplicacion-movil${!soloConsulta && espacioId ? ' aplicacion-movil--con-anadir' : ''}`}>
       <EncabezadoOscuro titulo="Metas" detalle={`${dinero(totalAhorrado, moneda)} de ${dinero(totalObjetivos, moneda)} ahorrados`}>
         <div className="metas__total">
           <BarraProgreso porcentaje={totalObjetivos ? totalAhorrado / totalObjetivos * 100 : 0} etiqueta="Avance total de metas" />
         </div>
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido metas">
-        <section className="panel metas__filtros">
-          {tienePersonalYFamiliar ? <div className="campo">
-            <label htmlFor="espacio">Espacio</label>
-            <select id="espacio" value={espacioId} onChange={(evento) => {
+        <section className="panel barra-herramientas metas__filtros" aria-label="Filtros de metas">
+          {tienePersonalYFamiliar ? (
+            <Selector id="espacio" etiqueta="Espacio" value={espacioId} onChange={(evento) => {
               setEspacioId(evento.target.value);
               setEditandoId(null);
               setMetaReporteId('');
             }}>
               {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
-            </select>
-          </div> : null}
-          <div className="campo metas__selector-reporte">
-            <label htmlFor="meta-reporte">Meta para el reporte</label>
-            <select id="meta-reporte" value={metaReporteId} onChange={(evento) => setMetaReporteId(evento.target.value)}>
-              <option value="">Todas las metas</option>
-              {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
-            </select>
-          </div>
-          <Link className="boton boton--secundario metas__ver-reportes" to={`/metas/reportes?${new URLSearchParams({
-            espacioId,
-            ...(metaReporteId ? { meta: metaReporteId } : {}),
-          })}`}>
-            Ver reportes
-          </Link>
+            </Selector>
+          ) : null}
+          <Selector id="meta-reporte" etiqueta="Meta para el reporte" claseContenedor="metas__selector-reporte"
+            value={metaReporteId} onChange={(evento) => setMetaReporteId(evento.target.value)}>
+            <option value="">Todas las metas</option>
+            {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
+          </Selector>
+          {!soloConsulta && espacioId ? (
+            <div className="barra-anadir">
+              <BotonAnadir etiqueta="Nueva meta" onClick={() => setMostrarNuevaMeta(true)} />
+            </div>
+          ) : null}
         </section>
 
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {soloConsulta ? <Alerta tipo="info">Tu rol solo permite consultar las metas</Alerta> : null}
 
         {!soloConsulta && espacioId ? (
-          <section className="meta-nueva">
-            <button type="button" className="meta-nueva__tarjeta" onClick={() => setMostrarNuevaMeta(true)}>
-              <span aria-hidden="true">＋</span><strong>Nueva meta</strong>
-            </button>
-            <DialogoResponsivo abierto={mostrarNuevaMeta} alCerrar={() => setMostrarNuevaMeta(false)} titulo="Nueva meta">
-              {mostrarNuevaMeta ? <FormularioNuevaMeta espacioId={espacioId} guardar={async () => {
-                setMostrarNuevaMeta(false);
-                await alCrear();
-              }} /> : null}
-            </DialogoResponsivo>
-          </section>
+          <DialogoResponsivo abierto={mostrarNuevaMeta} alCerrar={() => setMostrarNuevaMeta(false)} titulo="Nueva meta">
+            {mostrarNuevaMeta ? <FormularioNuevaMeta espacioId={espacioId} guardar={async () => {
+              setMostrarNuevaMeta(false);
+              await alCrear();
+            }} /> : null}
+          </DialogoResponsivo>
         ) : null}
 
         <section className="panel" aria-labelledby="mis-metas">
@@ -427,7 +417,7 @@ export default function MetasPage() {
                             <Anillo porcentaje={porcentaje} />
                             <div>
                               <strong>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</strong>
-                              <p className="meta__fecha">Fecha límite: {fechaLegible(meta.fechaLimite)}</p>
+                              <p className="meta__fecha">Fecha límite: <Fecha valor={meta.fechaLimite} vacio="Sin fecha límite" /></p>
                               {meta.fechaLimite ? (
                                 <p className="meta__ritmo">
                                   {new Date(`${meta.fechaLimite}T23:59:59`).getTime() < Date.now() && meta.restante > 0
@@ -482,7 +472,7 @@ export default function MetasPage() {
                                   : <ul>
                                     {(historial[meta.id] ?? []).map((aporte) => (
                                       <li key={aporte.id}>
-                                        <time dateTime={aporte.fechaAporte}>{fechaLegible(aporte.fechaAporte)}</time>
+                                        <Fecha valor={aporte.fechaAporte} />
                                         <span>{dinero(aporte.monto, moneda)}</span>
                                         {aporte.nota ? <span>{aporte.nota}</span> : null}
                                       </li>

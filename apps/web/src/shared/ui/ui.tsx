@@ -21,7 +21,7 @@ export function Alerta({ tipo = 'error', children }: { tipo?: 'error' | 'info' |
   return <div className={`alerta alerta--${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>{children}</div>;
 }
 
-interface CampoProps extends InputHTMLAttributes<HTMLInputElement> { etiqueta: string; error?: string; ayuda?: string; derecha?: ReactNode }
+interface CampoProps extends InputHTMLAttributes<HTMLInputElement> { etiqueta: string; error?: string; ayuda?: ReactNode; derecha?: ReactNode }
 export const Campo = forwardRef<HTMLInputElement, CampoProps>(function Campo({ etiqueta, error, ayuda, derecha, id, ...rest }, ref) {
   const auto = useId();
   const cid = id ?? auto;

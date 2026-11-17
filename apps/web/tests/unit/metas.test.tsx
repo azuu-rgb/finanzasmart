@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -169,16 +169,15 @@ describe('MetasPage', () => {
     expect(screen.queryByRole('button', { name: 'Aportar' })).not.toBeInTheDocument();
   });
 
-  it('muestra Ver reportes junto al selector y conserva la meta seleccionada en la URL', async () => {
+  it('ya no muestra el botón de reportes en Mis metas (el selector de meta se conserva)', async () => {
     montar([espacioPersonal], [laptop]);
     const selector = await screen.findByLabelText('Meta para el reporte');
-    const enlace = screen.getByRole('link', { name: 'Ver reportes' });
-    const filtros = selector.closest('.metas__filtros');
-
-    expect(filtros).toContainElement(enlace);
-    expect(enlace).toHaveAttribute('href', '/metas/reportes?espacioId=espacio-personal');
+    await screen.findByRole('heading', { name: 'Laptop' });
+    expect(screen.queryByRole('link', { name: 'Ver reportes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver reportes' })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="/metas/reportes"]')).toBeNull();
     await userEvent.selectOptions(selector, laptop.id);
-    expect(enlace).toHaveAttribute('href', '/metas/reportes?espacioId=espacio-personal&meta=meta-laptop');
+    expect(selector).toHaveValue(laptop.id);
   });
 
   it('envía cambios de edición y puede pausar una meta', async () => {
@@ -320,5 +319,34 @@ describe('metas · errores dentro del diálogo y acciones de estado', () => {
     await userEvent.click(pausar);
     expect(mocks.editarMeta).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Cancelar meta' })).toBeDisabled();
+  });
+});
+
+describe('metas · fechas y botón de añadir', () => {
+  it('muestra la fecha límite con el nombre del mes, sin formato ISO', async () => {
+    montar([espacioPersonal], [{ ...laptop, fechaLimite: '2026-12-31' }]);
+    expect(await screen.findByText('31 dic 2026')).toHaveAttribute('dateTime', '2026-12-31');
+    expect(document.body).not.toHaveTextContent('2026-12-31');
+  });
+
+  it('usa el botón compartido de añadir y ya no la tarjeta punteada', async () => {
+    montar([espacioPersonal], [laptop]);
+    const boton = await screen.findByRole('button', { name: 'Nueva meta' });
+    expect(boton).toHaveClass('boton-anadir');
+    expect(document.querySelector('.meta-nueva__tarjeta')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Nueva meta' })).toHaveLength(1);
+  });
+
+  it('el rol LECTOR no ve el botón de añadir', async () => {
+    montar([espacioFamiliar]);
+    await screen.findByText('Tu rol solo permite consultar las metas');
+    expect(screen.queryByRole('button', { name: 'Nueva meta' })).not.toBeInTheDocument();
+  });
+
+  it('bajo la fecha límite muestra la fecha ya legible', async () => {
+    montar();
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva meta' }));
+    fireEvent.change(screen.getByLabelText('Fecha límite'), { target: { value: '2099-11-17' } });
+    expect(await screen.findByText(/Vence el/)).toHaveTextContent('Vence el 17 de noviembre de 2099');
   });
 });
