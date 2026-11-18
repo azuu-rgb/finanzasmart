@@ -537,3 +537,29 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 @media (min-width: 1024px) {
   .metas-aportes .metas-aportes__grupo { grid-column: span 6; }
 }
+
+/* ---------- Movimientos: historial con filtros y alta/edición ---------- */
+.movimientos__filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: .75rem; }
+.movimientos__filtros .campo { margin: 0; }
+.movimientos__titulo { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.movimientos__titulo h2 { margin: 0; }
+.movimientos__lista { display: grid; gap: .15rem; margin: .5rem 0 0; }
+.movimiento { display: grid !important; gap: .35rem; padding: .8rem 0 !important; }
+.movimiento__principal { display: flex; align-items: flex-start; gap: .7rem; }
+.movimiento__icono { display: inline-grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; border-radius: 50%; font-weight: 700; }
+.movimiento__icono--gasto { background: #fdecea; color: var(--error); }
+.movimiento__icono--ingreso { background: #e8f5ee; color: var(--exito); }
+.movimiento__datos { display: grid; flex: 1; min-width: 0; gap: .12rem; }
+.movimiento__meta { color: var(--muted); font-size: .8rem; }
+.movimiento__descripcion { color: var(--texto-2); font-size: .85rem; overflow-wrap: anywhere; }
+.movimiento__monto { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.movimiento__monto--gasto { color: var(--error); }
+.movimiento__monto--ingreso { color: var(--exito); }
+.movimiento__acciones { display: flex; gap: .75rem; padding-left: 2.7rem; }
+.movimiento__acciones .boton { min-height: 36px; }
+.movimientos__paginacion { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .9rem; }
+.movimientos__paginacion .boton { min-height: 40px; padding: .5rem .9rem; }
+.movimientos__vacio { display: grid; justify-items: center; gap: .5rem; padding: .5rem 0; }
+.movimientos__formulario { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: .75rem; }
+.movimientos__formulario .campo { margin: 0; }
+.movimientos__acciones-formulario { display: flex; grid-column: 1 / -1; gap: .75rem; margin-top: .25rem; }
