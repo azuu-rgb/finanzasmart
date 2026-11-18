@@ -111,18 +111,18 @@ export class MovimientosRepository {
     cuentaId: string;
     usuarioId: string;
   }): Promise<string> {
+    const cuentaOrigenId = datos.tipo === 'GASTO' ? datos.cuentaId : null;
+    const cuentaDestinoId = datos.tipo === 'INGRESO' ? datos.cuentaId : null;
     const r = await db.query(
       `INSERT INTO movimiento
          (espacio_id, tipo, monto, moneda_codigo, fecha_operacion, descripcion, notas,
           categoria_id, cuenta_origen_id, cuenta_destino_id, registrado_por)
-       VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8,
-               CASE WHEN $2 = 'GASTO' THEN $9::uuid ELSE NULL END,
-               CASE WHEN $2 = 'INGRESO' THEN $9::uuid ELSE NULL END,
-               $10)
+       VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11)
        RETURNING id`,
       [
         datos.espacioId, datos.tipo, datos.monto, datos.monedaCodigo, datos.fechaOperacion,
-        datos.descripcion ?? null, datos.notas ?? null, datos.categoriaId, datos.cuentaId, datos.usuarioId,
+        datos.descripcion ?? null, datos.notas ?? null, datos.categoriaId,
+        cuentaOrigenId, cuentaDestinoId, datos.usuarioId,
       ],
     );
     return r.rows[0].id as string;
