@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -128,5 +128,34 @@ describe('VerificarPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Verificar y entrar' }));
     expect(await screen.findByText('INICIO')).toBeInTheDocument();
     expect(api.verificar).toHaveBeenCalledWith('ana@correo.mx', 'ABCD2345');
+  });
+  it('no envía el código dos veces aunque se pulse de nuevo mientras verifica', async () => {
+    vi.mocked(api.verificar).mockReturnValue(new Promise(() => {}));
+    ir();
+    await userEvent.type(screen.getByLabelText('Código de verificación'), 'ABCD2345');
+    const boton = screen.getByRole('button', { name: 'Verificar y entrar' });
+    fireEvent.click(boton);
+    await waitFor(() => expect(boton).toBeDisabled());
+    expect(boton).toHaveAttribute('aria-busy', 'true');
+    fireEvent.submit(boton.closest('form')!);
+    expect(api.verificar).toHaveBeenCalledTimes(1);
+  });
+  it('reenviar código se bloquea mientras la petición está en curso', async () => {
+    vi.mocked(api.reenviarCodigo).mockReturnValue(new Promise(() => {}));
+    montar(<p />, { pathname: '/verificar', state: { correo: 'ana@correo.mx', pendiente: true } });
+    const reenviar = await screen.findByRole('button', { name: 'Reenviar código' });
+    fireEvent.click(reenviar);
+    await waitFor(() => expect(reenviar).toBeDisabled());
+    fireEvent.click(reenviar);
+    expect(api.reenviarCodigo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LoginPage: recuperación de contraseña', () => {
+  it('avisa como información, no como error', async () => {
+    montar(<LoginPage />);
+    await userEvent.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+    expect(screen.getByRole('status')).toHaveTextContent('estará disponible próximamente');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

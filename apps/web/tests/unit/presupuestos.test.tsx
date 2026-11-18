@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/http/client';
 import { Presupuesto } from '../../src/features/presupuestos/api';
 import { presupuestoSchema } from '../../src/features/presupuestos/validacion';
@@ -126,8 +126,10 @@ describe('PresupuestosPage', () => {
 
     const error = await screen.findByRole('alert');
     expect(error).toHaveTextContent('Ya existe un presupuesto para esa categoría y mes');
-    expect(error).toHaveAttribute('id', 'categoria-error');
-    expect(screen.getByLabelText('Categoría de gasto')).toHaveAttribute('aria-invalid', 'true');
+    const categoria = screen.getByLabelText('Categoría de gasto');
+    expect(error.id).not.toBe('');
+    expect(categoria).toHaveAttribute('aria-describedby', error.id);
+    expect(categoria).toHaveAttribute('aria-invalid', 'true');
   });
 
   it.each([
@@ -163,5 +165,73 @@ describe('PresupuestosPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(mocks.editarPresupuesto).toHaveBeenCalledWith('presupuesto-50', { limite: 2500 }));
+  });
+});
+
+describe('PresupuestosPage · errores y periodos', () => {
+  it('muestra el error del servidor dentro del diálogo de edición, no detrás', async () => {
+    mocks.editarPresupuesto.mockRejectedValue(new ApiError(500, 'ERROR', 'No pudimos guardar el límite'));
+    montar([espacioPersonal], [presupuesto(50)]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar límite' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar Alimentación' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No pudimos guardar el límite');
+    expect(within(dialogo).getByRole('button', { name: 'Guardar' })).toBeEnabled();
+  });
+
+  it('LIMITE_INVALIDO se marca en el campo', async () => {
+    mocks.editarPresupuesto.mockRejectedValue(new ApiError(400, 'LIMITE_INVALIDO', 'El límite es demasiado alto'));
+    montar([espacioPersonal], [presupuesto(50)]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar límite' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('El límite es demasiado alto')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nuevo límite para Alimentación')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('el selector de mes solo pide periodos válidos a la API', async () => {
+    montar();
+    await screen.findByLabelText('Mes');
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: /^Mes anterior/ }));
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledTimes(2));
+    for (const [, periodo] of mocks.listarPresupuestos.mock.calls) expect(periodo).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
+  });
+
+  it('una respuesta vieja no pisa la del mes elegido después', async () => {
+    let resolverVieja: (lista: Presupuesto[]) => void = () => {};
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 17, 10));
+    montar();
+    await screen.findByText('Aún no tienes presupuestos para este mes', { selector: 'section[aria-labelledby="lista-presupuestos"] p' });
+    mocks.listarPresupuestos
+      .mockReturnValueOnce(new Promise((resolver) => { resolverVieja = resolver; }))
+      .mockResolvedValueOnce([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Octubre 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Septiembre 2026' }));
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-09'));
+    resolverVieja([presupuesto(50)]);
+    await waitFor(() => expect(screen.queryByText('Cargando presupuestos…')).not.toBeInTheDocument());
+    expect(screen.queryByText('Alimentación')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+});
+
+describe('PresupuestosPage · fechas y botón de añadir', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 17, 10)); });
+  afterEach(() => vi.useRealTimers());
+
+  it('muestra "Noviembre 2026" en el encabezado y en el selector, y pide "2026-11" a la API', async () => {
+    montar();
+    await waitFor(() => expect(mocks.listarPresupuestos).toHaveBeenCalledWith('espacio-personal', '2026-11'));
+    expect(screen.getByRole('banner')).toHaveTextContent('Noviembre 2026');
+    expect(screen.getByLabelText('Mes')).toHaveTextContent('Noviembre 2026');
+    expect(document.body).not.toHaveTextContent('2026-11');
+  });
+
+  it('el botón de añadir está en la barra de herramientas junto a los selectores', async () => {
+    montar();
+    const boton = await screen.findByRole('button', { name: 'Nuevo presupuesto' });
+    expect(boton).toHaveClass('boton-anadir');
+    expect(boton.closest('.barra-herramientas')).toContainElement(screen.getByLabelText('Mes'));
   });
 });

@@ -1,14 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
+import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
+import { Selector } from '../../shared/ui/Selector';
+import { BotonAnadir } from '../../shared/ui/BotonAnadir';
+import { AyudaFecha, Fecha } from '../../shared/ui/Fecha';
 import { Anillo, BarraProgreso, EncabezadoOscuro, EtiquetaEstadoMeta, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import {
-  Aporte, AporteRegistrado, crearMeta, editarMeta, listarMetas, Meta, obtenerMeta,
-  registrarAporte,
+  AporteRegistrado, crearMeta, editarMeta, listarMetas, Meta, registrarAporte,
 } from './api';
 import {
   aporteSchema, AporteFormulario, editarMetaSchema, fechaMinimaMeta, hoyMeta,
@@ -19,13 +23,6 @@ function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency', currency: moneda, minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format(monto);
-}
-
-function fechaLegible(fecha: string | null) {
-  if (!fecha) return 'Sin fecha límite';
-  return new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${fecha}T12:00:00Z`));
 }
 
 function mensajeError(error: unknown) {
@@ -46,12 +43,14 @@ function FormularioAporte({
   alRegistrar: (resultado: AporteRegistrado) => void;
   alError: (error: unknown) => void;
 }) {
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<AporteFormulario>({
+  const [aviso, setAviso] = useState<string | null>(null);
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<AporteFormulario>({
     resolver: zodResolver(aporteSchema),
     defaultValues: { monto: '', fechaAporte: hoyMeta(), nota: '' },
   });
 
   const enviar = handleSubmit(async (datos) => {
+    setAviso(null);
     try {
       const resultado = await registrar(metaId, {
         monto: Number(datos.monto),
@@ -60,22 +59,28 @@ function FormularioAporte({
       });
       alRegistrar(resultado);
     } catch (error) {
-      alError(error);
+      // META_NO_ACTIVA cierra el diálogo y recarga la lista; el resto se muestra aquí, dentro del diálogo.
+      if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_NO_ACTIVA') alError(error);
+      else setAviso(mensajeError(error));
     }
   });
 
   return (
-    <form className="metas__formulario metas__formulario-aporte" aria-label="Registrar aporte" noValidate onSubmit={enviar}>
-      <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal"
-        error={errors.monto?.message} {...register('monto')} />
-      <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()}
-        error={errors.fechaAporte?.message} {...register('fechaAporte')} />
-      <Campo etiqueta="Nota (opcional)" maxLength={200} error={errors.nota?.message}
-        {...register('nota')} />
-      <div className="metas__formulario-acciones">
-        <Boton type="submit" cargando={isSubmitting}>Aportar</Boton>
-      </div>
-    </form>
+    <>
+      {aviso ? <Alerta>{aviso}</Alerta> : null}
+      <form className="metas__formulario metas__formulario-aporte" aria-label="Registrar aporte" noValidate onSubmit={enviar}>
+        <Campo etiqueta="Monto del aporte" type="number" min="0.01" step="0.01" inputMode="decimal"
+          error={errors.monto?.message} {...register('monto')} />
+        <Campo etiqueta="Fecha del aporte" type="date" max={hoyMeta()}
+          ayuda={<AyudaFecha prefijo="Se registrará el" valor={watch('fechaAporte')} />}
+          error={errors.fechaAporte?.message} {...register('fechaAporte')} />
+        <Campo etiqueta="Nota (opcional)" maxLength={200} error={errors.nota?.message}
+          {...register('nota')} />
+        <div className="metas__formulario-acciones">
+          <Boton type="submit" cargando={isSubmitting}>Aportar</Boton>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -86,7 +91,7 @@ function FormularioNuevaMeta({
   guardar: (datos: MetaFormulario) => Promise<void>;
 }) {
   const {
-    register, handleSubmit, reset, setError, clearErrors, formState: { errors, isSubmitting },
+    register, handleSubmit, reset, setError, clearErrors, watch, formState: { errors, isSubmitting },
   } = useForm<MetaFormulario>({
     resolver: zodResolver(metaSchema),
     defaultValues: { nombre: '', montoObjetivo: '', fechaLimite: '', descripcion: '' },
@@ -108,15 +113,15 @@ function FormularioNuevaMeta({
       await guardar(datos);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_DUPLICADA') {
-        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' });
+        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' }, { shouldFocus: true });
         return;
       }
       if (error instanceof ApiError && error.codigo === 'MONTO_OBJETIVO_INVALIDO') {
-        setError('montoObjetivo', { type: 'server', message: error.message });
+        setError('montoObjetivo', { type: 'server', message: error.message }, { shouldFocus: true });
         return;
       }
       if (error instanceof ApiError && error.codigo === 'FECHA_LIMITE_INVALIDA') {
-        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' });
+        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' }, { shouldFocus: true });
         return;
       }
       setAviso(mensajeError(error));
@@ -132,6 +137,7 @@ function FormularioNuevaMeta({
         <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" inputMode="decimal"
           error={errors.montoObjetivo?.message} {...register('montoObjetivo')} />
         <Campo etiqueta="Fecha límite" type="date" min={fechaMinimaMeta()}
+          ayuda={<AyudaFecha prefijo="Vence el" valor={watch('fechaLimite')} />}
           error={errors.fechaLimite?.message} {...register('fechaLimite')} />
         <Campo etiqueta="Descripción (opcional)" maxLength={200} error={errors.descripcion?.message}
           {...register('descripcion')} />
@@ -151,7 +157,7 @@ function FormularioEdicion({
   cancelar: () => void;
 }) {
   const [aviso, setAviso] = useState<string | null>(null);
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<EditarMetaFormulario>({
+  const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm<EditarMetaFormulario>({
     resolver: zodResolver(editarMetaSchema),
     defaultValues: {
       nombre: meta.nombre,
@@ -165,11 +171,11 @@ function FormularioEdicion({
       await guardar(datos);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.codigo === 'META_DUPLICADA') {
-        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' });
+        setError('nombre', { type: 'server', message: 'Ya tienes una meta con ese nombre' }, { shouldFocus: true });
       } else if (error instanceof ApiError && error.codigo === 'MONTO_OBJETIVO_INVALIDO') {
-        setError('montoObjetivo', { type: 'server', message: error.message });
+        setError('montoObjetivo', { type: 'server', message: error.message }, { shouldFocus: true });
       } else if (error instanceof ApiError && error.codigo === 'FECHA_LIMITE_INVALIDA') {
-        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' });
+        setError('fechaLimite', { type: 'server', message: 'La fecha límite debe ser futura' }, { shouldFocus: true });
       } else {
         setAviso(mensajeError(error));
       }
@@ -181,13 +187,14 @@ function FormularioEdicion({
       {aviso ? <Alerta>{aviso}</Alerta> : null}
       <form className="metas__edicion" noValidate onSubmit={enviar}>
         <Campo etiqueta="Nombre" maxLength={80} error={errors.nombre?.message} {...register('nombre')} />
-        <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" error={errors.montoObjetivo?.message}
+        <Campo etiqueta="Objetivo" type="number" min="0.01" step="0.01" inputMode="decimal" error={errors.montoObjetivo?.message}
           {...register('montoObjetivo')} />
         <Campo etiqueta="Fecha límite" type="date" min={fechaMinimaMeta()} error={errors.fechaLimite?.message}
+          ayuda={<AyudaFecha prefijo="Vence el" valor={watch('fechaLimite')} />}
           {...register('fechaLimite')} />
         <div className="metas__formulario-acciones">
           <Boton type="submit" cargando={isSubmitting}>Guardar cambios</Boton>
-          <Boton type="button" variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar edición</Boton>
+          <Boton variante="secundario" disabled={isSubmitting} onClick={cancelar}>Cancelar edición</Boton>
         </div>
       </form>
     </>
@@ -196,6 +203,7 @@ function FormularioEdicion({
 
 export default function MetasPage() {
   const { contexto } = useAuth();
+  const [parametros] = useSearchParams();
   const espacios = contexto?.espacios ?? [];
   const tienePersonalYFamiliar = espacios.some((espacio) => espacio.tipo === 'PERSONAL')
     && espacios.some((espacio) => espacio.tipo === 'FAMILIAR');
@@ -203,15 +211,16 @@ export default function MetasPage() {
     () => espacios.find((espacio) => espacio.tipo === 'PERSONAL')?.id ?? espacios[0]?.id ?? '',
   );
   const [metas, setMetas] = useState<Meta[]>([]);
+  const [metaReporteId, setMetaReporteId] = useState('');
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [aportandoId, setAportandoId] = useState<string | null>(null);
-  const [historialId, setHistorialId] = useState<string | null>(null);
-  const [historial, setHistorial] = useState<Record<string, Aporte[]>>({});
-  const [cargandoHistorialId, setCargandoHistorialId] = useState<string | null>(null);
+  const [mostrarNuevaMeta, setMostrarNuevaMeta] = useState(false);
   const [felicitacion, setFelicitacion] = useState<{ metaId: string; texto: string } | null>(null);
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  const [porCancelar, setPorCancelar] = useState<Meta | null>(null);
 
   const espacio = useMemo(() => espacios.find((item) => item.id === espacioId), [espacios, espacioId]);
   const moneda = espacio?.moneda ?? metas[0]?.monedaCodigo ?? 'MXN';
@@ -240,6 +249,14 @@ export default function MetasPage() {
     }
   }, [espacioId]);
 
+  useEffect(() => {
+    const espacioSolicitado = parametros.get('espacioId');
+    if (espacioSolicitado && espacios.some((item) => item.id === espacioSolicitado)) {
+      setEspacioId(espacioSolicitado);
+    }
+    setMetaReporteId(parametros.get('meta') ?? '');
+  }, [parametros, espacios]);
+
   useEffect(() => { void cargar(); }, [cargar]);
 
   const alCrear = async () => {
@@ -253,36 +270,24 @@ export default function MetasPage() {
     await cargar();
   };
 
-  const cancelarMeta = async (meta: Meta) => {
-    if (!window.confirm(`¿Cancelar la meta "${meta.nombre}"?`)) return;
+  /** Cambia el estado de una meta bloqueando sus botones hasta que termine (evita el doble envío). */
+  const cambiarEstado = async (meta: Meta, estado: 'ACTIVA' | 'PAUSADA' | 'CANCELADA') => {
+    if (ocupadoId) return;
     setAviso(null);
-    try {
-      await actualizar(meta.id, { estado: 'CANCELADA' });
-    } catch (error) {
-      setAviso({ tipo: 'error', texto: mensajeError(error) });
-    }
-  };
-
-  const cambiarEstado = async (meta: Meta, estado: 'ACTIVA' | 'PAUSADA') => {
-    setAviso(null);
+    setOcupadoId(meta.id);
     try {
       await actualizar(meta.id, { estado });
+      if (estado === 'CANCELADA') setAviso({ tipo: 'exito', texto: `Meta «${meta.nombre}» cancelada` });
     } catch (error) {
       setAviso({ tipo: 'error', texto: mensajeError(error) });
+    } finally {
+      setOcupadoId(null);
+      if (estado === 'CANCELADA') setPorCancelar(null);
     }
   };
 
   const recibirAporte = (resultado: AporteRegistrado) => {
     setMetas((actuales) => actuales.map((meta) => meta.id === resultado.meta.id ? resultado.meta : meta));
-    setHistorial((actual) => {
-      const aportesPrevios = actual[resultado.meta.id];
-      if (!aportesPrevios) return actual;
-      return {
-        ...actual,
-        [resultado.meta.id]: [...aportesPrevios, resultado.aporte]
-          .sort((a, b) => b.fechaAporte.localeCompare(a.fechaAporte)),
-      };
-    });
     setAportandoId(null);
     setAviso({ tipo: 'exito', texto: 'Aporte registrado' });
     setFelicitacion(resultado.lograda
@@ -301,52 +306,48 @@ export default function MetasPage() {
     setAviso({ tipo: 'error', texto: mensajeError(error) });
   };
 
-  const alternarHistorial = async (metaId: string) => {
-    if (historialId === metaId) {
-      setHistorialId(null);
-      return;
-    }
-    setHistorialId(metaId);
-    if (historial[metaId]) return;
-
-    setCargandoHistorialId(metaId);
-    try {
-      const detalle = await obtenerMeta(metaId);
-      setHistorial((actual) => ({ ...actual, [metaId]: detalle.aportes }));
-    } catch (error) {
-      setAviso({ tipo: 'error', texto: mensajeError(error) });
-      setHistorialId(null);
-    } finally {
-      setCargandoHistorialId(null);
-    }
-  };
-
   return (
-    <div className="aplicacion-movil">
+    <div className={`aplicacion-movil${espacioId ? ' aplicacion-movil--con-anadir' : ''}`}>
       <EncabezadoOscuro titulo="Metas" detalle={`${dinero(totalAhorrado, moneda)} de ${dinero(totalObjetivos, moneda)} ahorrados`}>
         <div className="metas__total">
           <BarraProgreso porcentaje={totalObjetivos ? totalAhorrado / totalObjetivos * 100 : 0} etiqueta="Avance total de metas" />
         </div>
       </EncabezadoOscuro>
-      <main className="aplicacion-movil__contenido metas">
-        {tienePersonalYFamiliar ? (
-          <section className="panel metas__filtros">
-            <div className="campo">
-              <label htmlFor="espacio">Espacio</label>
-              <select id="espacio" value={espacioId} onChange={(evento) => {
-                setEspacioId(evento.target.value);
-                setEditandoId(null);
-              }}>
-                {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
-              </select>
+      <main id="contenido-principal" className="aplicacion-movil__contenido metas">
+        <section className="panel barra-herramientas metas__filtros" aria-label="Filtros de metas">
+          {tienePersonalYFamiliar ? (
+            <Selector id="espacio" etiqueta="Espacio" value={espacioId} onChange={(evento) => {
+              setEspacioId(evento.target.value);
+              setEditandoId(null);
+              setMetaReporteId('');
+            }}>
+              {espacios.map((item) => <option key={item.id} value={item.id}>{item.tipo === 'PERSONAL' ? 'Personal' : item.familia_nombre}</option>)}
+            </Selector>
+          ) : null}
+          <Selector id="meta-reporte" etiqueta="Meta para el reporte" claseContenedor="metas__selector-reporte"
+            value={metaReporteId} onChange={(evento) => setMetaReporteId(evento.target.value)}>
+            <option value="">Todas las metas</option>
+            {metas.map((meta) => <option key={meta.id} value={meta.id}>{meta.nombre}</option>)}
+          </Selector>
+          {espacioId ? (
+            <div className="barra-anadir">
+              <Link className="boton boton--secundario" to={`/metas/aportes?${new URLSearchParams({ espacioId })}`}>Ver aportes</Link>
+              {!soloConsulta ? <BotonAnadir etiqueta="Nueva meta" onClick={() => setMostrarNuevaMeta(true)} /> : null}
             </div>
-          </section>
-        ) : null}
+          ) : null}
+        </section>
 
         {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {soloConsulta ? <Alerta tipo="info">Tu rol solo permite consultar las metas</Alerta> : null}
 
-        {!soloConsulta && espacioId ? <div className="meta-nueva"><FormularioNuevaMeta espacioId={espacioId} guardar={alCrear} /></div> : null}
+        {!soloConsulta && espacioId ? (
+          <DialogoResponsivo abierto={mostrarNuevaMeta} alCerrar={() => setMostrarNuevaMeta(false)} titulo="Nueva meta">
+            {mostrarNuevaMeta ? <FormularioNuevaMeta espacioId={espacioId} guardar={async () => {
+              setMostrarNuevaMeta(false);
+              await alCrear();
+            }} /> : null}
+          </DialogoResponsivo>
+        ) : null}
 
         <section className="panel" aria-labelledby="mis-metas">
           <h2 id="mis-metas">Mis metas</h2>
@@ -360,15 +361,17 @@ export default function MetasPage() {
                   return (
                     <li className="meta" key={meta.id}>
                       {editandoId === meta.id ? (
-                        <FormularioEdicion
-                          meta={meta}
-                          guardar={(datos) => actualizar(meta.id, {
-                            nombre: datos.nombre.trim(),
-                            montoObjetivo: Number(datos.montoObjetivo),
-                            fechaLimite: datos.fechaLimite,
-                          })}
-                          cancelar={() => setEditandoId(null)}
-                        />
+                        <DialogoResponsivo abierto alCerrar={() => setEditandoId(null)} titulo={`Editar ${meta.nombre}`}>
+                          <FormularioEdicion
+                            meta={meta}
+                            guardar={(datos) => actualizar(meta.id, {
+                              nombre: datos.nombre.trim(),
+                              montoObjetivo: Number(datos.montoObjetivo),
+                              fechaLimite: datos.fechaLimite,
+                            })}
+                            cancelar={() => setEditandoId(null)}
+                          />
+                        </DialogoResponsivo>
                       ) : (
                         <>
                           <div className="meta__encabezado">
@@ -382,7 +385,7 @@ export default function MetasPage() {
                             <Anillo porcentaje={porcentaje} />
                             <div>
                               <strong>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</strong>
-                              <p className="meta__fecha">Fecha límite: {fechaLegible(meta.fechaLimite)}</p>
+                              <p className="meta__fecha">Fecha límite: <Fecha valor={meta.fechaLimite} vacio="Sin fecha límite" /></p>
                               {meta.fechaLimite ? (
                                 <p className="meta__ritmo">
                                   {new Date(`${meta.fechaLimite}T23:59:59`).getTime() < Date.now() && meta.restante > 0
@@ -412,44 +415,23 @@ export default function MetasPage() {
                               }}>Aportar</Boton>
                             </div>
                           ) : null}
-                          <div className="meta__acciones">
-                            <Boton variante="secundario" aria-expanded={historialId === meta.id}
-                              onClick={() => void alternarHistorial(meta.id)}>
-                              {historialId === meta.id ? 'Ocultar aportes' : 'Ver aportes'}
-                            </Boton>
-                          </div>
                           {aportandoId === meta.id ? (
+                            <DialogoResponsivo abierto alCerrar={() => setAportandoId(null)} titulo={`Aportar a ${meta.nombre}`}>
                             <FormularioAporte
                               metaId={meta.id}
                               registrar={registrarAporte}
                               alRegistrar={recibirAporte}
                               alError={(error) => void manejarErrorAporte(error)}
                             />
-                          ) : null}
-                          {historialId === meta.id ? (
-                            <div className="meta__historial" role="region" aria-label={`Historial de aportes de ${meta.nombre}`}>
-                              {cargandoHistorialId === meta.id
-                                ? <p role="status">Cargando aportes…</p>
-                                : (historial[meta.id] ?? []).length === 0
-                                  ? <p className="muted">Aún no hay aportes</p>
-                                  : <ul>
-                                    {(historial[meta.id] ?? []).map((aporte) => (
-                                      <li key={aporte.id}>
-                                        <time dateTime={aporte.fechaAporte}>{fechaLegible(aporte.fechaAporte)}</time>
-                                        <span>{dinero(aporte.monto, moneda)}</span>
-                                        {aporte.nota ? <span>{aporte.nota}</span> : null}
-                                      </li>
-                                    ))}
-                                  </ul>}
-                            </div>
+                            </DialogoResponsivo>
                           ) : null}
                           {!soloConsulta && !cerrada ? (
                             <div className="meta__acciones">
-                              <Boton variante="secundario" onClick={() => setEditandoId(meta.id)}>Editar</Boton>
+                              <Boton variante="secundario" disabled={ocupadoId === meta.id} onClick={() => setEditandoId(meta.id)}>Editar</Boton>
                               {meta.estado === 'ACTIVA'
-                                ? <Boton variante="secundario" onClick={() => void cambiarEstado(meta, 'PAUSADA')}>Pausar</Boton>
-                                : <Boton variante="secundario" onClick={() => void cambiarEstado(meta, 'ACTIVA')}>Reanudar</Boton>}
-                              <Boton variante="secundario" onClick={() => void cancelarMeta(meta)}>Cancelar meta</Boton>
+                                ? <Boton variante="secundario" cargando={ocupadoId === meta.id} onClick={() => void cambiarEstado(meta, 'PAUSADA')}>Pausar</Boton>
+                                : <Boton variante="secundario" cargando={ocupadoId === meta.id} onClick={() => void cambiarEstado(meta, 'ACTIVA')}>Reanudar</Boton>}
+                              <Boton variante="peligro" disabled={ocupadoId === meta.id} onClick={() => setPorCancelar(meta)}>Cancelar meta</Boton>
                             </div>
                           ) : null}
                         </>
@@ -459,6 +441,12 @@ export default function MetasPage() {
                 })}
               </ul>}
         </section>
+        <DialogoConfirmacion abierto={porCancelar !== null} titulo="Cancelar meta" textoConfirmar="Sí, cancelar meta"
+          ocupado={porCancelar !== null && ocupadoId === porCancelar.id}
+          alConfirmar={() => { if (porCancelar) void cambiarEstado(porCancelar, 'CANCELADA'); }}
+          alCancelar={() => setPorCancelar(null)}>
+          <p>¿Seguro que quieres cancelar la meta <strong>«{porCancelar?.nombre}»</strong>? Ya no podrás aportarle ni editarla.</p>
+        </DialogoConfirmacion>
       </main>
       <NavegacionInferior />
     </div>

@@ -9,7 +9,7 @@ import './shared/ui/estilos.css';
 cargarConfig().then(() => {
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><App /></AuthProvider></BrowserRouter>
     </React.StrictMode>,
   );
 });

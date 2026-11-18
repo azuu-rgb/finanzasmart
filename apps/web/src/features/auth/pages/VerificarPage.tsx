@@ -20,6 +20,7 @@ export default function VerificarPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(st.pendiente ? 'Tu cuenta aún no está verificada. Escribe el código que te enviamos o pide uno nuevo.' : null);
   const [enviando, setEnviando] = useState(false);
+  const [reenviando, setReenviando] = useState(false);
   const [espera, setEspera] = useState(st.pendiente ? 0 : ESPERA);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -36,6 +37,7 @@ export default function VerificarPage() {
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null); setInfo(null);
+    if (enviando) return;
     const v = codigoSchema.safeParse(codigo);
     if (!v.success) { setError(v.error.issues[0].message); return; }
     setEnviando(true);
@@ -51,9 +53,11 @@ export default function VerificarPage() {
   };
 
   const reenviar = async () => {
-    setError(null); setInfo(null);
+    if (reenviando) return;
+    setError(null); setInfo(null); setReenviando(true);
     try { await reenviarCodigo(correo); setInfo('Si tu cuenta está pendiente, te enviamos un código nuevo. Revisa también tu carpeta de spam.'); setCodigo(''); setEspera(ESPERA); }
     catch (err) { setError(err instanceof Error ? err.message : 'No pudimos reenviar el código'); }
+    finally { setReenviando(false); }
   };
 
   return (
@@ -70,7 +74,7 @@ export default function VerificarPage() {
       </form>
       <p className="enlace-centro">
         {espera > 0 ? <span className="muted">¿No llegó? Podrás pedir otro en {espera} s</span>
-          : <button type="button" className="enlace" onClick={reenviar}>Reenviar código</button>}
+          : <Boton variante="enlace" cargando={reenviando} onClick={() => void reenviar()}>Reenviar código</Boton>}
       </p>
       <hr className="separador" />
       <p className="enlace-centro"><Link to={`/registro${volverQuery}`}>Cambiar mis datos</Link> · <Link to={`/login${volverQuery}`}>Iniciar sesión</Link></p>

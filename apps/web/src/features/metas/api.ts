@@ -54,6 +54,38 @@ export interface AporteRegistrado {
   lograda: boolean;
 }
 
+export interface EventoReporteMeta {
+  id: string;
+  tipo: 'APORTE' | 'CREADA' | 'ACTUALIZADA' | 'LOGRADA';
+  fecha: string;
+  monto: number | null;
+  integrante: string | null;
+  acumuladoDespues: number | null;
+  cambios: string[];
+}
+
+export interface ReporteMeta {
+  meta: Meta & { creadaEn: string };
+  resumen: {
+    totalAportado: number;
+    aportesRealizados: number;
+    promedioPorAporte: number | null;
+    ultimoAporte: string | null;
+  };
+  eventos: EventoReporteMeta[];
+  eventosTotal: number;
+  serieAportes: { fecha: string; acumulado: number }[];
+}
+
+export interface FiltrosReporteMetas {
+  espacioId: string;
+  metaId?: string;
+  desde?: string;
+  hasta?: string;
+  estado?: 'ACTIVAS' | 'LOGRADAS' | 'TODAS';
+  limite?: number;
+}
+
 export const listarMetas = (espacioId: string) =>
   api<Meta[]>(`/metas?${new URLSearchParams({ espacioId })}`);
 
@@ -67,3 +99,13 @@ export const crearMeta = (datos: MetaNueva) =>
 
 export const editarMeta = (id: string, cambios: MetaCambios) =>
   api<Meta>(`/metas/${id}`, { method: 'PATCH', json: cambios });
+
+export const listarReportesMetas = (filtros: FiltrosReporteMetas) => {
+  const parametros = new URLSearchParams({ espacioId: filtros.espacioId });
+  if (filtros.metaId) parametros.set('metaId', filtros.metaId);
+  if (filtros.desde) parametros.set('desde', filtros.desde);
+  if (filtros.hasta) parametros.set('hasta', filtros.hasta);
+  if (filtros.estado) parametros.set('estado', filtros.estado);
+  if (filtros.limite) parametros.set('limite', String(filtros.limite));
+  return api<ReporteMeta[]>(`/metas/reportes?${parametros}`);
+};

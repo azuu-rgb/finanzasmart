@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
+
+vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: () => ({ salir: vi.fn() }) }));
 import {
   Anillo, BarraApilada, BarraProgreso, BarrasMensuales, Dona, EtiquetaEstado,
   LineaAcumulada, NavegacionInferior, estadoPresupuesto,
@@ -75,4 +78,18 @@ describe('gráficos accesibles', () => {
 it('el componente de navegación marca la ruta actual', () => {
   render(<MemoryRouter initialEntries={['/metas']}><NavegacionInferior /></MemoryRouter>);
   expect(screen.getByRole('link', { name: 'Metas' })).toHaveAttribute('aria-current', 'page');
+});
+
+describe('fechas del eje de LineaAcumulada', () => {
+  it('muestra el nombre del mes y el año en lugar de la fecha numérica', () => {
+    render(<LineaAcumulada aportes={[{ fecha: '2026-02-01', acumulado: 20 }, { fecha: '2026-11-16', acumulado: 80 }]} objetivo={100} />);
+    expect(screen.getByText('Febrero 2026')).toBeInTheDocument();
+    expect(screen.getByText('Noviembre 2026')).toBeInTheDocument();
+    expect(screen.queryByText('2026-11-16')).not.toBeInTheDocument();
+  });
+
+  it('no repite la etiqueta cuando todos los aportes son del mismo mes', () => {
+    render(<LineaAcumulada aportes={[{ fecha: '2026-11-01', acumulado: 20 }, { fecha: '2026-11-16', acumulado: 80 }]} objetivo={100} />);
+    expect(screen.getAllByText('Noviembre 2026')).toHaveLength(1);
+  });
 });

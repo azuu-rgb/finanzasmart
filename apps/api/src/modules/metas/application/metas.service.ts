@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../../common/db/database.service';
 import { ErrorNegocio } from '../../auth/application/errores';
-import { ActualizarMetaDto, CrearMetaDto, MetasQueryDto, RegistrarAporteMetaDto } from './dto';
+import { ActualizarMetaDto, CrearMetaDto, MetasQueryDto, RegistrarAporteMetaDto, ReportesMetasQueryDto } from './dto';
 import { MetaRow, MetasRepository } from '../infrastructure/metas.repository';
 
 const errorEspacio = () => new ErrorNegocio(HttpStatus.NOT_FOUND, 'ESPACIO_NO_ENCONTRADO', 'No encontramos el espacio');
@@ -50,6 +50,63 @@ export class MetasService {
   async listar(usuarioId: string, query: MetasQueryDto) {
     await this.verificarAcceso(usuarioId, query.espacioId);
     return (await this.repo.listar(query.espacioId)).map(presentar);
+  }
+
+  async reportes(usuarioId: string, query: ReportesMetasQueryDto) {
+    await this.verificarAcceso(usuarioId, query.espacioId);
+    if (query.desde && query.hasta && query.desde > query.hasta) {
+      throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'RANGO_FECHAS_INVALIDO', 'La fecha inicial no puede ser posterior a la fecha final');
+    }
+
+    const filas = await this.repo.reportes(query.espacioId, {
+      metaId: query.metaId,
+      desde: query.desde,
+      hasta: query.hasta,
+      estado: query.estado ?? 'TODAS',
+      limite: query.limite ?? 20,
+    });
+    const reportes = new Map<string, {
+      meta: ReturnType<typeof presentar> & { creadaEn: string };
+      resumen: { totalAportado: number; aportesRealizados: number; promedioPorAporte: number | null; ultimoAporte: string | null };
+      eventos: Record<string, unknown>[];
+      eventosTotal: number;
+      serieAportes: { fecha: string; acumulado: number }[];
+    }>();
+
+    for (const fila of filas) {
+      let reporte = reportes.get(fila.id);
+      if (!reporte) {
+        reporte = {
+          meta: { ...presentar(fila), creadaEn: fila.creada_en },
+          resumen: {
+            totalAportado: Number(fila.total_aportado),
+            aportesRealizados: Number(fila.cantidad_aportes),
+            promedioPorAporte: fila.promedio_aporte === null ? null : Number(fila.promedio_aporte),
+            ultimoAporte: fila.ultimo_aporte,
+          },
+          eventos: [],
+          eventosTotal: Number(fila.eventos_total),
+          serieAportes: fila.serie_aportes ?? [],
+        };
+        reportes.set(fila.id, reporte);
+      }
+      if (!fila.evento_id) continue;
+
+      const camposAuditoria = ['nombre', 'descripcion', 'monto_objetivo', 'fecha_limite', 'estado'];
+      const cambios = Object.keys(fila.datos_despues ?? {}).filter((campo) => camposAuditoria.includes(campo)).filter((campo) =>
+        JSON.stringify(fila.datos_antes?.[campo]) !== JSON.stringify(fila.datos_despues?.[campo]));
+      reporte.eventos.push({
+        id: fila.evento_id,
+        tipo: fila.evento_tipo,
+        fecha: fila.evento_fecha,
+        monto: fila.evento_monto === null ? null : Number(fila.evento_monto),
+        integrante: fila.integrante || null,
+        acumuladoDespues: fila.acumulado_despues === null ? null : Number(fila.acumulado_despues),
+        cambios,
+      });
+    }
+
+    return [...reportes.values()];
   }
 
   async detalle(usuarioId: string, id: string) {

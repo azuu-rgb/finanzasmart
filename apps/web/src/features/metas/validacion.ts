@@ -5,17 +5,7 @@ const MENSAJE_FECHA = 'La fecha límite debe ser futura';
 const MENSAJE_APORTE = 'El monto debe ser mayor a cero';
 const MENSAJE_FECHA_APORTE = 'La fecha del aporte no puede ser futura';
 
-function hoyEnMexico() {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Mexico_City',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const valores = Object.fromEntries(partes.map((parte) => [parte.type, parte.value]));
-  return `${valores.year}-${valores.month}-${valores.day}`;
-}
-
+/** Fecha de hoy (AAAA-MM-DD) en la zona horaria de México, la misma que usa la API. */
 export function hoyMeta() {
   const partes = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Mexico_City',
@@ -31,11 +21,11 @@ function fechaValida(fecha: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(fecha)
     && !Number.isNaN(Date.parse(`${fecha}T00:00:00Z`))
     && new Date(`${fecha}T00:00:00Z`).toISOString().slice(0, 10) === fecha
-    && fecha > hoyEnMexico();
+    && fecha > hoyMeta();
 }
 
 export function fechaMinimaMeta() {
-  const manana = new Date(`${hoyEnMexico()}T12:00:00Z`);
+  const manana = new Date(`${hoyMeta()}T12:00:00Z`);
   manana.setUTCDate(manana.getUTCDate() + 1);
   return manana.toISOString().slice(0, 10);
 }

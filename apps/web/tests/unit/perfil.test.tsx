@@ -6,7 +6,8 @@ import { ApiError } from '../../src/shared/http/client';
 import { contrasenaSchema, perfilSchema } from '../../src/features/perfil/validacion';
 
 vi.mock('../../src/features/perfil/api', () => ({ obtenerPerfil: vi.fn(), actualizarPerfil: vi.fn(), cambiarContrasena: vi.fn() }));
-vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: () => ({ refrescarContexto: vi.fn().mockResolvedValue(undefined) }) }));
+const authMocks = vi.hoisted(() => ({ salir: vi.fn(), refrescarContexto: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: () => authMocks }));
 import * as api from '../../src/features/perfil/api';
 import PerfilPage from '../../src/features/perfil/PerfilPage';
 
@@ -31,6 +32,13 @@ describe('validación del perfil', () => {
 });
 
 describe('PerfilPage · datos', () => {
+  it('permite cerrar sesión desde la pantalla de perfil', async () => {
+    authMocks.salir.mockResolvedValue(undefined);
+    montar();
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(authMocks.salir).toHaveBeenCalledOnce();
+  });
+
   it('carga los datos y guarda los cambios mostrando "Perfil actualizado"', async () => {
     vi.mocked(api.actualizarPerfil).mockResolvedValue({ ...perfil, nombres: 'Ana María', monedaCodigo: 'USD' });
     montar();
@@ -81,5 +89,18 @@ describe('PerfilPage · contraseña', () => {
     await llenar('Segura123', 'corta');
     expect(await screen.findByText('La contraseña no cumple los requisitos')).toBeInTheDocument();
     expect(api.cambiarContrasena).not.toHaveBeenCalled();
+  });
+});
+
+describe('PerfilPage · botón de cerrar sesión', () => {
+  it('tiene estilo del sistema y no se dispara dos veces', async () => {
+    authMocks.salir.mockReturnValue(new Promise(() => {}));
+    montar();
+    const boton = screen.getByRole('button', { name: 'Cerrar sesión' });
+    expect(boton).toHaveClass('boton', 'boton--secundario', 'perfil__salir');
+    await userEvent.click(boton);
+    expect(boton).toBeDisabled();
+    await userEvent.click(boton);
+    expect(authMocks.salir).toHaveBeenCalledTimes(1);
   });
 });

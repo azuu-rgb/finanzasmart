@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
-  Allow, IsIn, IsString, IsUUID, Length, MaxLength, ValidateIf,
+  Allow, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf,
 } from 'class-validator';
 
 const limpiar = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
@@ -9,6 +9,17 @@ const numeroSiEsCadena = ({ value }: { value: unknown }) =>
 
 export class MetasQueryDto {
   @IsUUID() espacioId: string;
+}
+
+export class ReportesMetasQueryDto {
+  @IsUUID() espacioId: string;
+  @IsOptional() @IsUUID() metaId?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true }) desde?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true }) hasta?: string;
+  @IsOptional() @IsIn(['ACTIVAS', 'LOGRADAS', 'TODAS'])
+  estado?: 'ACTIVAS' | 'LOGRADAS' | 'TODAS';
+  @IsOptional() @Transform(numeroSiEsCadena) @IsInt() @Min(1) @Max(200)
+  limite?: number;
 }
 
 export class CrearMetaDto {

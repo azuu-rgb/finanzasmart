@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
+import { Selector } from '../../shared/ui/Selector';
 import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { useAuth } from '../auth/AuthContext';
 import { actualizarPerfil, cambiarContrasena, obtenerPerfil } from './api';
@@ -46,12 +48,9 @@ function DatosPersonales() {
         <Campo etiqueta="Nombres" autoComplete="given-name" error={errors.nombres?.message} {...register('nombres')} />
         <Campo etiqueta="Apellidos" autoComplete="family-name" error={errors.apellidos?.message} {...register('apellidos')} />
         <Campo etiqueta="Teléfono" type="tel" autoComplete="tel" inputMode="tel" error={errors.telefono?.message} {...register('telefono')} />
-        <div className="campo">
-          <label htmlFor="moneda">Moneda preferida</label>
-          <select id="moneda" {...register('monedaCodigo')}>
-            {MONEDAS.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
-          </select>
-        </div>
+        <Selector id="moneda" etiqueta="Moneda preferida" error={errors.monedaCodigo?.message} {...register('monedaCodigo')}>
+          {MONEDAS.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
+        </Selector>
         <Boton type="submit" cargando={isSubmitting}>Guardar</Boton>
       </form>
     </section>
@@ -69,7 +68,7 @@ function CambioContrasena() {
       reset({ actual: '', nueva: '', confirmar: '' });
       setAviso({ tipo: 'exito', texto: 'Contraseña actualizada. Cerramos tus otras sesiones activas.' });
     } catch (e) {
-      if (e instanceof ApiError && e.codigo === 'CONTRASENA_ACTUAL_INCORRECTA') { setError('actual', { message: 'La contraseña actual es incorrecta' }); return; }
+      if (e instanceof ApiError && e.codigo === 'CONTRASENA_ACTUAL_INCORRECTA') { setError('actual', { message: 'La contraseña actual es incorrecta' }, { shouldFocus: true }); return; }
       setAviso({ tipo: 'error', texto: e instanceof Error ? e.message : 'Ocurrió un error inesperado' });
     }
   });
@@ -90,10 +89,20 @@ function CambioContrasena() {
 }
 
 export default function PerfilPage() {
+  const { salir } = useAuth();
+  const navigate = useNavigate();
+  const [saliendo, setSaliendo] = useState(false);
+  const cerrarSesion = async () => {
+    if (saliendo) return;
+    setSaliendo(true);
+    await salir();
+    navigate('/login', { replace: true });
+  };
   return (
     <div className="aplicacion-movil">
-      <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias" />
-      <main className="aplicacion-movil__contenido">
+      <EncabezadoOscuro titulo="Mi perfil" detalle="Tus datos y preferencias"
+        acciones={<Boton className="perfil__salir" variante="secundario" cargando={saliendo} onClick={() => void cerrarSesion()}>Cerrar sesión</Boton>} />
+      <main id="contenido-principal" className="aplicacion-movil__contenido">
         <DatosPersonales />
         <CambioContrasena />
       </main>

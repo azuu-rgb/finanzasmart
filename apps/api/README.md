@@ -47,6 +47,7 @@ El dueño administra su espacio personal. En espacios familiares solo pueden cre
 | Endpoint | Descripción |
 |---|---|
 | `GET /metas?espacioId=<uuid>` | Lista metas no eliminadas con aportaciones y progreso |
+| `GET /metas/reportes?espacioId=<uuid>&metaId=&desde=&hasta=&estado=&limite=` | Reporte por meta con resumen, integrantes y auditoría; `estado` acepta `ACTIVAS`, `LOGRADAS` o `TODAS`, `limite` devuelve hasta 200 eventos por meta (20 por defecto) |
 | `GET /metas/:id` | Consulta una meta con progreso y aportes no anulados |
 | `POST /metas` | Crea una meta de ahorro con fecha límite futura |
 | `PATCH /metas/:id` | Actualiza una meta activa o pausada; metas canceladas o logradas son de solo lectura |
