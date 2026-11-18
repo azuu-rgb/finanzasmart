@@ -1,0 +1,158 @@
+import { Injectable } from '@nestjs/common';
+import { Db, DatabaseService } from '../../../common/db/database.service';
+
+export interface EspacioMov {
+  id: string;
+  tipo: 'PERSONAL' | 'FAMILIAR';
+  monedaCodigo: string;
+  puedeCrear: boolean;
+  puedeEditarPropio: boolean;
+  puedeEditarTodos: boolean;
+  puedeVer: boolean;
+}
+
+export interface MovimientoRow {
+  id: string;
+  espacio_id: string;
+  tipo: 'INGRESO' | 'GASTO' | 'TRANSFERENCIA';
+  monto: string | number;
+  moneda_codigo: string;
+  fecha_operacion: string;
+  descripcion: string | null;
+  notas: string | null;
+  categoria_id: string | null;
+  categoria_nombre: string | null;
+  cuenta_origen_id: string | null;
+  cuenta_destino_id: string | null;
+  cuenta_nombre: string | null;
+  registrado_por: string;
+  integrante: string | null;
+  version: number;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+@Injectable()
+export class MovimientosRepository {
+  constructor(private readonly db: DatabaseService) {}
+
+  async espacioAccesible(
+    usuarioId: string,
+    espacioId: string,
+    db: Pick<Db, 'query'> = this.db.pool,
+  ): Promise<EspacioMov | undefined> {
+    const r = await db.query(
+      `SELECT e.id, e.tipo, e.moneda_codigo,
+              (e.tipo = 'PERSONAL' OR rp_crear.permiso_codigo IS NOT NULL) AS puede_crear,
+              (e.tipo = 'PERSONAL' OR rp_propio.permiso_codigo IS NOT NULL) AS puede_editar_propio,
+              (e.tipo = 'PERSONAL' OR rp_todos.permiso_codigo IS NOT NULL) AS puede_editar_todos,
+              (e.tipo = 'PERSONAL' OR rp_ver.permiso_codigo IS NOT NULL) AS puede_ver
+         FROM espacio_financiero e
+         LEFT JOIN familia f ON f.id = e.familia_id AND f.eliminada_en IS NULL
+         LEFT JOIN miembro_familia m ON m.familia_id = f.id AND m.usuario_id = $1 AND m.estado = 'ACTIVO'
+         LEFT JOIN rol_permiso rp_crear ON rp_crear.rol_codigo = m.rol_codigo AND rp_crear.permiso_codigo = 'MOVIMIENTO_CREAR'
+         LEFT JOIN rol_permiso rp_propio ON rp_propio.rol_codigo = m.rol_codigo AND rp_propio.permiso_codigo = 'MOVIMIENTO_EDITAR_PROPIO'
+         LEFT JOIN rol_permiso rp_todos ON rp_todos.rol_codigo = m.rol_codigo AND rp_todos.permiso_codigo = 'MOVIMIENTO_EDITAR_TODOS'
+         LEFT JOIN rol_permiso rp_ver ON rp_ver.rol_codigo = m.rol_codigo AND rp_ver.permiso_codigo = 'MOVIMIENTO_VER_TODOS'
+        WHERE e.id = $2
+          AND ((e.tipo = 'PERSONAL' AND e.usuario_id = $1)
+            OR (e.tipo = 'FAMILIAR' AND m.id IS NOT NULL))`,
+      [usuarioId, espacioId],
+    );
+    const e = r.rows[0];
+    return e && {
+      id: e.id,
+      tipo: e.tipo,
+      monedaCodigo: e.moneda_codigo,
+      puedeCrear: e.puede_crear,
+      puedeEditarPropio: e.puede_editar_propio,
+      puedeEditarTodos: e.puede_editar_todos,
+      puedeVer: e.puede_ver,
+    };
+  }
+
+  async categoriaExiste(
+    db: Pick<Db, 'query'>,
+    espacioId: string,
+    categoriaId: string,
+    tipo: 'GASTO' | 'INGRESO',
+  ): Promise<boolean> {
+    const r = await db.query(
+      `SELECT 1 FROM categoria
+        WHERE id = $1 AND espacio_id = $2 AND tipo = $3 AND activa`,
+      [categoriaId, espacioId, tipo],
+    );
+    return r.rowCount === 1;
+  }
+
+  async cuentaExiste(
+    db: Pick<Db, 'query'>,
+    espacioId: string,
+    cuentaId: string,
+    monedaCodigo: string,
+  ): Promise<boolean> {
+    const r = await db.query(
+      `SELECT 1 FROM cuenta_financiera
+        WHERE id = $1 AND espacio_id = $2 AND moneda_codigo = $3 AND activa AND archivada_en IS NULL`,
+      [cuentaId, espacioId, monedaCodigo],
+    );
+    return r.rowCount === 1;
+  }
+
+  async crear(db: Db, datos: {
+    espacioId: string;
+    tipo: 'GASTO' | 'INGRESO';
+    monto: number;
+    monedaCodigo: string;
+    fechaOperacion: string;
+    descripcion?: string;
+    notas?: string;
+    categoriaId: string;
+    cuentaId: string;
+    usuarioId: string;
+  }): Promise<string> {
+    const r = await db.query(
+      `INSERT INTO movimiento
+         (espacio_id, tipo, monto, moneda_codigo, fecha_operacion, descripcion, notas,
+          categoria_id, cuenta_origen_id, cuenta_destino_id, registrado_por)
+       VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8,
+               CASE WHEN $2 = 'GASTO' THEN $9::uuid ELSE NULL END,
+               CASE WHEN $2 = 'INGRESO' THEN $9::uuid ELSE NULL END,
+               $10)
+       RETURNING id`,
+      [
+        datos.espacioId, datos.tipo, datos.monto, datos.monedaCodigo, datos.fechaOperacion,
+        datos.descripcion ?? null, datos.notas ?? null, datos.categoriaId, datos.cuentaId, datos.usuarioId,
+      ],
+    );
+    return r.rows[0].id as string;
+  }
+
+  async obtener(db: Pick<Db, 'query'>, id: string): Promise<MovimientoRow | undefined> {
+    const r = await db.query(
+      `SELECT m.id, m.espacio_id, m.tipo, m.monto, m.moneda_codigo,
+              to_char(m.fecha_operacion, 'YYYY-MM-DD') AS fecha_operacion,
+              m.descripcion, m.notas, m.categoria_id, c.nombre AS categoria_nombre,
+              m.cuenta_origen_id, m.cuenta_destino_id, cu.nombre AS cuenta_nombre,
+              m.registrado_por, concat_ws(' ', p.nombres, p.apellidos) AS integrante,
+              m.version,
+              to_char(m.creado_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS creado_en,
+              to_char(m.actualizado_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS actualizado_en
+         FROM movimiento m
+         LEFT JOIN categoria c ON c.id = m.categoria_id
+         LEFT JOIN cuenta_financiera cu ON cu.id = COALESCE(m.cuenta_origen_id, m.cuenta_destino_id)
+         LEFT JOIN perfil_usuario p ON p.usuario_id = m.registrado_por
+        WHERE m.id = $1 AND m.eliminado_en IS NULL`,
+      [id],
+    );
+    return r.rows[0];
+  }
+
+  async saldoCuenta(db: Pick<Db, 'query'>, cuentaId: string): Promise<number> {
+    const r = await db.query(
+      `SELECT COALESCE(saldo_actual, 0) AS saldo FROM v_saldo_cuenta WHERE cuenta_id = $1`,
+      [cuentaId],
+    );
+    return Number(r.rows[0]?.saldo ?? 0);
+  }
+}
