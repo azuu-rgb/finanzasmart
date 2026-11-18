@@ -32,6 +32,15 @@ export interface MovimientoRow {
   actualizado_en: string;
 }
 
+export interface MovimientoEstado {
+  id: string;
+  espacio_id: string;
+  tipo: 'INGRESO' | 'GASTO' | 'TRANSFERENCIA';
+  version: number;
+  registrado_por: string;
+  eliminado: boolean;
+}
+
 @Injectable()
 export class MovimientosRepository {
   constructor(private readonly db: DatabaseService) {}
@@ -179,6 +188,60 @@ export class MovimientosRepository {
       [...filtrosParams, filtros.limite, offset],
     );
     return { items: r.rows, total: totalR.rows[0].total as number };
+  }
+
+  async obtenerEstado(db: Pick<Db, 'query'>, id: string): Promise<MovimientoEstado | undefined> {
+    const r = await db.query(
+      `SELECT id, espacio_id, tipo, version, registrado_por, (eliminado_en IS NOT NULL) AS eliminado
+         FROM movimiento WHERE id = $1`,
+      [id],
+    );
+    return r.rows[0];
+  }
+
+  async actualizar(db: Db, id: string, version: number, cambios: {
+    tipo: 'INGRESO' | 'GASTO';
+    monto?: number;
+    categoriaId?: string;
+    cuentaId?: string;
+    fechaOperacion?: string;
+    descripcion?: string;
+    notas?: string;
+  }): Promise<boolean> {
+    const r = await db.query(
+      `UPDATE movimiento
+          SET monto = CASE WHEN $3::boolean THEN $4 ELSE monto END,
+              categoria_id = CASE WHEN $5::boolean THEN $6::uuid ELSE categoria_id END,
+              cuenta_origen_id = CASE WHEN $7::boolean THEN $8::uuid ELSE cuenta_origen_id END,
+              cuenta_destino_id = CASE WHEN $9::boolean THEN $10::uuid ELSE cuenta_destino_id END,
+              fecha_operacion = CASE WHEN $11::boolean THEN $12::date ELSE fecha_operacion END,
+              descripcion = CASE WHEN $13::boolean THEN $14 ELSE descripcion END,
+              notas = CASE WHEN $15::boolean THEN $16 ELSE notas END
+        WHERE id = $1 AND version = $2 AND eliminado_en IS NULL`,
+      [
+        id, version,
+        cambios.monto !== undefined, cambios.monto ?? null,
+        cambios.categoriaId !== undefined, cambios.categoriaId ?? null,
+        cambios.tipo === 'GASTO' && cambios.cuentaId !== undefined,
+        cambios.tipo === 'GASTO' ? (cambios.cuentaId ?? null) : null,
+        cambios.tipo === 'INGRESO' && cambios.cuentaId !== undefined,
+        cambios.tipo === 'INGRESO' ? (cambios.cuentaId ?? null) : null,
+        cambios.fechaOperacion !== undefined, cambios.fechaOperacion ?? null,
+        cambios.descripcion !== undefined, cambios.descripcion ?? null,
+        cambios.notas !== undefined, cambios.notas ?? null,
+      ],
+    );
+    return r.rowCount === 1;
+  }
+
+  async eliminar(db: Db, id: string, usuarioId: string): Promise<boolean> {
+    const r = await db.query(
+      `UPDATE movimiento
+          SET eliminado_en = now(), eliminado_por = $2
+        WHERE id = $1 AND eliminado_en IS NULL`,
+      [id, usuarioId],
+    );
+    return r.rowCount === 1;
   }
 
   async obtener(db: Pick<Db, 'query'>, id: string): Promise<MovimientoRow | undefined> {
