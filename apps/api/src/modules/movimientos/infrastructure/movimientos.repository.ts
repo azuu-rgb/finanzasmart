@@ -128,6 +128,59 @@ export class MovimientosRepository {
     return r.rows[0].id as string;
   }
 
+  async listar(espacioId: string, filtros: {
+    categoria?: string;
+    tipo?: 'GASTO' | 'INGRESO';
+    cuenta?: string;
+    desde?: string;
+    hasta?: string;
+    pagina: number;
+    limite: number;
+    soloPropios: boolean;
+    usuarioId: string;
+  }): Promise<{ items: MovimientoRow[]; total: number }> {
+    const offset = (filtros.pagina - 1) * filtros.limite;
+    const fromWhere = `
+        FROM movimiento m
+        LEFT JOIN categoria c ON c.id = m.categoria_id
+        LEFT JOIN cuenta_financiera cu ON cu.id = COALESCE(m.cuenta_origen_id, m.cuenta_destino_id)
+        LEFT JOIN perfil_usuario p ON p.usuario_id = m.registrado_por
+       WHERE m.espacio_id = $1
+         AND m.eliminado_en IS NULL
+         AND ($2::uuid IS NULL OR m.categoria_id = $2::uuid)
+         AND ($3::text IS NULL OR m.tipo = $3::text)
+         AND ($4::uuid IS NULL OR m.cuenta_origen_id = $4::uuid OR m.cuenta_destino_id = $4::uuid)
+         AND ($5::date IS NULL OR m.fecha_operacion >= $5::date)
+         AND ($6::date IS NULL OR m.fecha_operacion <= $6::date)
+         AND (NOT $7::boolean OR m.registrado_por = $8::uuid)`;
+    const filtrosParams = [
+      espacioId,
+      filtros.categoria ?? null,
+      filtros.tipo ?? null,
+      filtros.cuenta ?? null,
+      filtros.desde ?? null,
+      filtros.hasta ?? null,
+      filtros.soloPropios,
+      filtros.usuarioId,
+    ];
+    const totalR = await this.db.pool.query(`SELECT count(*)::int AS total ${fromWhere}`, filtrosParams);
+    const r = await this.db.pool.query(
+      `SELECT m.id, m.espacio_id, m.tipo, m.monto, m.moneda_codigo,
+              to_char(m.fecha_operacion, 'YYYY-MM-DD') AS fecha_operacion,
+              m.descripcion, m.notas, m.categoria_id, c.nombre AS categoria_nombre,
+              m.cuenta_origen_id, m.cuenta_destino_id, cu.nombre AS cuenta_nombre,
+              m.registrado_por, concat_ws(' ', p.nombres, p.apellidos) AS integrante,
+              m.version,
+              to_char(m.creado_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS creado_en,
+              to_char(m.actualizado_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS actualizado_en
+         ${fromWhere}
+        ORDER BY m.fecha_operacion DESC, m.id DESC
+        LIMIT $9 OFFSET $10`,
+      [...filtrosParams, filtros.limite, offset],
+    );
+    return { items: r.rows, total: totalR.rows[0].total as number };
+  }
+
   async obtener(db: Pick<Db, 'query'>, id: string): Promise<MovimientoRow | undefined> {
     const r = await db.query(
       `SELECT m.id, m.espacio_id, m.tipo, m.monto, m.moneda_codigo,
