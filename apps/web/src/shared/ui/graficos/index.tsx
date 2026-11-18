@@ -230,6 +230,7 @@ export function EtiquetaEstado({ porcentaje }: { porcentaje: number }) {
 
 const navItems = [
   { ruta: '/inicio', texto: 'Inicio', icono: '⌂' },
+  { ruta: '/movimientos', texto: 'Movimientos', icono: '⇄' },
   { ruta: '/presupuestos', texto: 'Presupuestos', icono: '▤' },
   { ruta: '/metas', texto: 'Metas', icono: '◎' },
   { ruta: '/familia', texto: 'Familia', icono: '♧' },

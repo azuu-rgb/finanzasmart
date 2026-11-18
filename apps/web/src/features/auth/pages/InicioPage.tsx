@@ -132,7 +132,10 @@ export default function InicioPage() {
         {!cargando && !error ? (
           <>
             <section className="panel" aria-labelledby="grafica-mensual">
-              <h2 id="grafica-mensual">Ingresos y gastos</h2>
+              <div className="inicio__titulo-seccion">
+                <h2 id="grafica-mensual">Ingresos y gastos</h2>
+                <Link to="/movimientos">Ver movimientos</Link>
+              </div>
               <BarrasMensuales meses={[]} />
             </section>
             {alertaPresupuesto ? (
