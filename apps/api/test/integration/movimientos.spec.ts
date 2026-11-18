@@ -237,3 +237,145 @@ describe('P2-02 · Registrar un ingreso', () => {
     expect(enBd.rows[0]).toMatchObject({ cuenta_origen_id: null, cuenta_destino_id: cuentaRow.id });
   });
 });
+
+describe('P2-05 · Consultar y filtrar el historial', () => {
+  const crearMovimiento = (token: string, body: Record<string, unknown>) =>
+    c.http.post('/movimientos').set(bearer(token)).send(body).expect(201);
+
+  it('lista los movimientos del espacio ordenados del más reciente al más antiguo', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const alimentacion = await categoria(espacioId, 'Alimentación');
+    const transporte = await categoria(espacioId, 'Transporte');
+    const token = verificacion.body.accessToken as string;
+
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 100, categoriaId: alimentacion, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-10' });
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 200, categoriaId: transporte, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-15' });
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 300, categoriaId: alimentacion, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-12' });
+
+    const r = await c.http.get(`/movimientos?espacioId=${espacioId}`).set(bearer(token)).expect(200);
+    expect(r.body.total).toBe(3);
+    expect(r.body.pagina).toBe(1);
+    expect(r.body.limite).toBe(20);
+    expect(r.body.items.map((m: any) => m.fechaOperacion)).toEqual(['2026-11-15', '2026-11-12', '2026-11-10']);
+    expect(r.body.items[0]).toMatchObject({ tipo: 'GASTO', monto: 200, categoriaNombre: 'Transporte', cuentaNombre: 'Efectivo' });
+  });
+
+  it('filtra por categoría, tipo, cuenta y rango de fechas', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const alimentacion = await categoria(espacioId, 'Alimentación');
+    const transporte = await categoria(espacioId, 'Transporte');
+    const salario = await categoria(espacioId, 'Salario', 'INGRESO');
+    const token = verificacion.body.accessToken as string;
+
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 100, categoriaId: alimentacion, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-05' });
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 200, categoriaId: transporte, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-10' });
+    await crearMovimiento(token, { espacioId, tipo: 'INGRESO', monto: 5000, categoriaId: salario, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-12' });
+
+    const porCategoria = await c.http.get(`/movimientos?espacioId=${espacioId}&categoria=${alimentacion}`).set(bearer(token)).expect(200);
+    expect(porCategoria.body.total).toBe(1);
+    expect(porCategoria.body.items[0].categoriaNombre).toBe('Alimentación');
+
+    const porTipo = await c.http.get(`/movimientos?espacioId=${espacioId}&tipo=INGRESO`).set(bearer(token)).expect(200);
+    expect(porTipo.body.total).toBe(1);
+    expect(porTipo.body.items[0].tipo).toBe('INGRESO');
+
+    const porCuenta = await c.http.get(`/movimientos?espacioId=${espacioId}&cuenta=${cuentaRow.id}`).set(bearer(token)).expect(200);
+    expect(porCuenta.body.total).toBe(3);
+
+    const porRango = await c.http.get(`/movimientos?espacioId=${espacioId}&desde=2026-11-06&hasta=2026-11-11`).set(bearer(token)).expect(200);
+    expect(porRango.body.total).toBe(1);
+    expect(porRango.body.items[0].monto).toBe(200);
+  });
+
+  it('pagina los resultados con pagina y limite', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const token = verificacion.body.accessToken as string;
+
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 100, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-10' });
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 200, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-11' });
+    await crearMovimiento(token, { espacioId, tipo: 'GASTO', monto: 300, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-12' });
+
+    const p1 = await c.http.get(`/movimientos?espacioId=${espacioId}&limite=2&pagina=1`).set(bearer(token)).expect(200);
+    expect(p1.body.total).toBe(3);
+    expect(p1.body.items).toHaveLength(2);
+    expect(p1.body.items.map((m: any) => m.monto)).toEqual([300, 200]);
+
+    const p2 = await c.http.get(`/movimientos?espacioId=${espacioId}&limite=2&pagina=2`).set(bearer(token)).expect(200);
+    expect(p2.body.pagina).toBe(2);
+    expect(p2.body.items).toHaveLength(1);
+    expect(p2.body.items[0].monto).toBe(100);
+  });
+
+  it('devuelve una lista vacía cuando no hay coincidencias', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+
+    const r = await c.http.get(`/movimientos?espacioId=${espacioId}&categoria=${categoriaId}`)
+      .set(bearer(verificacion.body.accessToken)).expect(200);
+    expect(r.body).toMatchObject({ items: [], total: 0, pagina: 1, limite: 20 });
+  });
+
+  it('rechaza un rango de fechas invertido', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+
+    const r = await c.http.get(`/movimientos?espacioId=${espacioId}&desde=2026-11-20&hasta=2026-11-01`)
+      .set(bearer(verificacion.body.accessToken)).expect(400);
+    expect(r.body.codigo).toBe('RANGO_FECHAS_INVALIDO');
+  });
+
+  it('oculta el historial a otro usuario', async () => {
+    const propietario = await usuarioActivo(c);
+    const otro = await usuarioActivo(c);
+    const espacioId = await espacioPersonal(propietario.verificacion.body.usuario.id);
+
+    const r = await c.http.get(`/movimientos?espacioId=${espacioId}`)
+      .set(bearer(otro.verificacion.body.accessToken)).expect(404);
+    expect(r.body.codigo).toBe('ESPACIO_NO_ENCONTRADO');
+  });
+
+  it('limita al EDITOR a sus propios movimientos y permite al LECTOR ver todos', async () => {
+    const admin = await usuarioActivo(c, { plan: 'FAMILIAR' });
+    const familiar = admin.verificacion.body.contexto.espacios.find((e: any) => e.tipo === 'FAMILIAR');
+    const editor = await usuarioActivo(c, { plan: 'FAMILIAR', codigoFamilia: familiar.codigo_familia });
+    const espacioId = familiar.id as string;
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+
+    await crearMovimiento(admin.verificacion.body.accessToken, {
+      espacioId, tipo: 'GASTO', monto: 100, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-10',
+    });
+    await crearMovimiento(editor.verificacion.body.accessToken, {
+      espacioId, tipo: 'GASTO', monto: 200, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-11',
+    });
+
+    const comoEditor = await c.http.get(`/movimientos?espacioId=${espacioId}`)
+      .set(bearer(editor.verificacion.body.accessToken)).expect(200);
+    expect(comoEditor.body.total).toBe(1);
+    expect(comoEditor.body.items[0].monto).toBe(200);
+
+    await c.pool.query(
+      `UPDATE miembro_familia SET rol_codigo = 'LECTOR'
+        WHERE usuario_id = $1
+          AND familia_id = (SELECT familia_id FROM espacio_financiero WHERE id = $2)`,
+      [editor.verificacion.body.usuario.id, espacioId],
+    );
+
+    const comoLector = await c.http.get(`/movimientos?espacioId=${espacioId}`)
+      .set(bearer(editor.verificacion.body.accessToken)).expect(200);
+    expect(comoLector.body.total).toBe(2);
+  });
+});

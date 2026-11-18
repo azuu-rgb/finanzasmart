@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../../common/db/database.service';
 import { ErrorNegocio } from '../../auth/application/errores';
-import { CrearMovimientoDto } from './dto';
+import { CrearMovimientoDto, MovimientosQueryDto } from './dto';
 import { MovimientoRow, MovimientosRepository } from '../infrastructure/movimientos.repository';
 
 const errorEspacio = () => new ErrorNegocio(HttpStatus.NOT_FOUND, 'ESPACIO_NO_ENCONTRADO', 'No encontramos el espacio');
@@ -89,6 +89,27 @@ export class MovimientosService {
       if (esViolacionFk(error, ['fk_mov_origen_espacio', 'fk_mov_origen_moneda', 'fk_mov_destino_espacio', 'fk_mov_destino_moneda'])) throw errorCuenta();
       throw error;
     }
+  }
+
+  async listar(usuarioId: string, query: MovimientosQueryDto) {
+    const espacio = await this.verificarAcceso(usuarioId, query.espacioId);
+    if (query.desde && query.hasta && query.desde > query.hasta) {
+      throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'RANGO_FECHAS_INVALIDO', 'La fecha inicial no puede ser posterior a la fecha final');
+    }
+    const pagina = query.pagina ?? 1;
+    const limite = query.limite ?? 20;
+    const { items, total } = await this.repo.listar(espacio.id, {
+      categoria: query.categoria,
+      tipo: query.tipo,
+      cuenta: query.cuenta,
+      desde: query.desde,
+      hasta: query.hasta,
+      pagina,
+      limite,
+      soloPropios: espacio.tipo === 'FAMILIAR' && !espacio.puedeVer,
+      usuarioId,
+    });
+    return { items: items.map(presentar), total, pagina, limite };
   }
 
   private async verificarAcceso(
