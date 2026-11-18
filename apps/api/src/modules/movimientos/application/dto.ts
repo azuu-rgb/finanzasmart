@@ -58,3 +58,26 @@ export class MovimientosQueryDto {
   @IsOptional() @Transform(numeroSiEsCadena) @IsInt() @Min(1) @Max(100)
   limite?: number;
 }
+
+export class ActualizarMovimientoDto {
+  @Transform(numeroSiEsCadena) @IsInt() @Min(1)
+  version: number;
+
+  @IsOptional() @Transform(numeroSiEsCadena) @Allow()
+  monto?: unknown;
+
+  @IsOptional() @IsUUID()
+  categoriaId?: string;
+
+  @IsOptional() @IsUUID()
+  cuentaId?: string;
+
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true })
+  fechaOperacion?: string;
+
+  @IsOptional() @Transform(limpiar) @IsString() @MaxLength(200, { message: 'La descripción no puede exceder 200 caracteres' })
+  descripcion?: string;
+
+  @IsOptional() @Transform(limpiar) @IsString() @MaxLength(1000, { message: 'Las notas no pueden exceder 1000 caracteres' })
+  notas?: string;
+}

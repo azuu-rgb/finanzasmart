@@ -32,6 +32,9 @@ const categoria = async (espacioId: string, nombre: string, tipo = 'GASTO') => {
   return r.rows[0].id as string;
 };
 
+const crearMovimiento = (token: string, body: Record<string, unknown>) =>
+  c.http.post('/movimientos').set(bearer(token)).send(body).expect(201);
+
 describe('P2-01 · Registrar un gasto', () => {
   it('registra un gasto y descuenta el saldo de la cuenta', async () => {
     const { verificacion } = await usuarioActivo(c);
@@ -239,9 +242,6 @@ describe('P2-02 · Registrar un ingreso', () => {
 });
 
 describe('P2-05 · Consultar y filtrar el historial', () => {
-  const crearMovimiento = (token: string, body: Record<string, unknown>) =>
-    c.http.post('/movimientos').set(bearer(token)).send(body).expect(201);
-
   it('lista los movimientos del espacio ordenados del más reciente al más antiguo', async () => {
     const { verificacion } = await usuarioActivo(c);
     const usuarioId = verificacion.body.usuario.id as string;
@@ -377,5 +377,196 @@ describe('P2-05 · Consultar y filtrar el historial', () => {
     const comoLector = await c.http.get(`/movimientos?espacioId=${espacioId}`)
       .set(bearer(editor.verificacion.body.accessToken)).expect(200);
     expect(comoLector.body.total).toBe(2);
+  });
+});
+
+describe('P2-03 · Editar un movimiento', () => {
+  it('edita el monto, incrementa la versión y audita el cambio', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const token = verificacion.body.accessToken as string;
+
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2026-11-10',
+    });
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
+      .send({ version: 1, monto: 450 })
+      .expect(200);
+
+    expect(r.body).toMatchObject({ id: creado.body.id, monto: 450, version: 2 });
+    const enBd = await c.pool.query(`SELECT monto, version FROM movimiento WHERE id=$1`, [creado.body.id]);
+    expect(enBd.rows[0]).toMatchObject({ monto: '450.00', version: 2 });
+
+    const aud = await c.pool.query(
+      `SELECT accion FROM auditoria WHERE entidad='movimiento' AND entidad_id=$1 ORDER BY ocurrido_en DESC LIMIT 1`,
+      [creado.body.id],
+    );
+    expect(aud.rows[0].accion).toBe('ACTUALIZAR');
+  });
+
+  it('rechaza una versión desactualizada con 409', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const token = verificacion.body.accessToken as string;
+
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id,
+    });
+    await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
+      .send({ version: 1, monto: 450 }).expect(200);
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
+      .send({ version: 1, monto: 500 }).expect(409);
+    expect(r.body.codigo).toBe('CONFLICTO_VERSION');
+  });
+
+  it('rechaza editar un movimiento ajeno sin permiso de edición total', async () => {
+    const admin = await usuarioActivo(c, { plan: 'FAMILIAR' });
+    const familiar = admin.verificacion.body.contexto.espacios.find((e: any) => e.tipo === 'FAMILIAR');
+    const editor = await usuarioActivo(c, { plan: 'FAMILIAR', codigoFamilia: familiar.codigo_familia });
+    const espacioId = familiar.id as string;
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+
+    const creado = await crearMovimiento(admin.verificacion.body.accessToken, {
+      espacioId, tipo: 'GASTO', monto: 100, categoriaId, cuentaId: cuentaRow.id,
+    });
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`)
+      .set(bearer(editor.verificacion.body.accessToken))
+      .send({ version: 1, monto: 150 })
+      .expect(403);
+    expect(r.body.codigo).toBe('SIN_PERMISO');
+  });
+
+  it('rechaza una categoría de otro tipo', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const salario = await categoria(espacioId, 'Salario', 'INGRESO');
+    const token = verificacion.body.accessToken as string;
+
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id,
+    });
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
+      .send({ version: 1, categoriaId: salario }).expect(422);
+    expect(r.body.codigo).toBe('CATEGORIA_INVALIDA');
+  });
+
+  it('rechaza una cuenta de otro espacio', async () => {
+    const propio = await usuarioActivo(c);
+    const otro = await usuarioActivo(c);
+    const espacioId = await espacioPersonal(propio.verificacion.body.usuario.id);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const cuentaAjena = await cuenta(await espacioPersonal(otro.verificacion.body.usuario.id));
+
+    const creado = await crearMovimiento(propio.verificacion.body.accessToken, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id,
+    });
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(propio.verificacion.body.accessToken))
+      .send({ version: 1, cuentaId: cuentaAjena.id }).expect(422);
+    expect(r.body.codigo).toBe('CUENTA_INVALIDA');
+  });
+
+  it('rechaza un movimiento inexistente y una actualización sin campos', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const token = verificacion.body.accessToken as string;
+
+    await c.http.patch('/movimientos/00000000-0000-0000-0000-000000000000').set(bearer(token))
+      .send({ version: 1, monto: 100 }).expect(404);
+
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id,
+    });
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
+      .send({ version: 1 }).expect(400);
+    expect(r.body.codigo).toBe('DATOS_INVALIDOS');
+  });
+});
+
+describe('P2-04 · Eliminar un movimiento', () => {
+  it('da de baja lógica, recalcula el saldo y registra quién lo eliminó', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 1000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const token = verificacion.body.accessToken as string;
+
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id,
+    });
+    expect(creado.body.saldoCuenta).toBe(600);
+
+    const r = await c.http.delete(`/movimientos/${creado.body.id}`).set(bearer(token)).expect(200);
+    expect(r.body).toMatchObject({ id: creado.body.id, eliminado: true });
+
+    const historial = await c.http.get(`/movimientos?espacioId=${espacioId}`).set(bearer(token)).expect(200);
+    expect(historial.body.total).toBe(0);
+
+    const saldo = await c.pool.query(`SELECT saldo_actual FROM v_saldo_cuenta WHERE cuenta_id=$1`, [cuentaRow.id]);
+    expect(Number(saldo.rows[0].saldo_actual)).toBe(1000);
+
+    const enBd = await c.pool.query(`SELECT eliminado_en, eliminado_por FROM movimiento WHERE id=$1`, [creado.body.id]);
+    expect(enBd.rows[0].eliminado_en).not.toBeNull();
+    expect(enBd.rows[0].eliminado_por).toBe(usuarioId);
+  });
+
+  it('rechaza eliminar dos veces con 409', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId, 1000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const token = verificacion.body.accessToken as string;
+
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 100, categoriaId, cuentaId: cuentaRow.id,
+    });
+    await c.http.delete(`/movimientos/${creado.body.id}`).set(bearer(token)).expect(200);
+    const r = await c.http.delete(`/movimientos/${creado.body.id}`).set(bearer(token)).expect(409);
+    expect(r.body.codigo).toBe('MOVIMIENTO_ELIMINADO');
+  });
+
+  it('rechaza eliminar un movimiento ajeno sin permiso', async () => {
+    const admin = await usuarioActivo(c, { plan: 'FAMILIAR' });
+    const familiar = admin.verificacion.body.contexto.espacios.find((e: any) => e.tipo === 'FAMILIAR');
+    const editor = await usuarioActivo(c, { plan: 'FAMILIAR', codigoFamilia: familiar.codigo_familia });
+    const espacioId = familiar.id as string;
+    const cuentaRow = await cuenta(espacioId, 10000);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+
+    const creado = await crearMovimiento(admin.verificacion.body.accessToken, {
+      espacioId, tipo: 'GASTO', monto: 100, categoriaId, cuentaId: cuentaRow.id,
+    });
+
+    const r = await c.http.delete(`/movimientos/${creado.body.id}`)
+      .set(bearer(editor.verificacion.body.accessToken)).expect(403);
+    expect(r.body.codigo).toBe('SIN_PERMISO');
+  });
+
+  it('rechaza eliminar un movimiento inexistente', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const r = await c.http.delete('/movimientos/00000000-0000-0000-0000-000000000000')
+      .set(bearer(verificacion.body.accessToken)).expect(404);
+    expect(r.body.codigo).toBe('MOVIMIENTO_NO_ENCONTRADO');
   });
 });
