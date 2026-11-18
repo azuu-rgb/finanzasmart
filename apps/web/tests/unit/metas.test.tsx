@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/http/client';
-import { Aporte, AporteRegistrado, Meta } from '../../src/features/metas/api';
+import { AporteRegistrado, Meta } from '../../src/features/metas/api';
 import { aporteSchema, fechaMinimaMeta, hoyMeta, metaSchema } from '../../src/features/metas/validacion';
 import type { Espacio } from '../../src/features/auth/api';
 
@@ -253,24 +253,6 @@ describe('aportes', () => {
     expect(mocks.listarMetas).toHaveBeenCalledTimes(2);
   });
 
-  it('muestra el historial en orden de fecha más reciente a más antigua', async () => {
-    const aportes: Aporte[] = [
-      { id: 'aporte-reciente', monto: 700, fechaAporte: '2026-11-15', nota: 'Reciente' },
-      { id: 'aporte-anterior', monto: 500, fechaAporte: '2026-11-12', nota: null },
-    ];
-    mocks.obtenerMeta.mockResolvedValueOnce({ ...laptop, aportes });
-    montar([espacioPersonal], [laptop]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Ver aportes' }));
-
-    const historial = await screen.findByRole('region', { name: 'Historial de aportes de Laptop' });
-    expect(mocks.obtenerMeta).toHaveBeenCalledWith('meta-laptop');
-    const filas = within(historial).getAllByRole('listitem');
-    expect(filas).toHaveLength(2);
-    expect(filas.map((fila) => fila.querySelector('time')?.getAttribute('datetime')))
-      .toEqual(['2026-11-15', '2026-11-12']);
-    expect(within(historial).getByText('Reciente')).toBeInTheDocument();
-  });
-
   it.each(['', '0', '-2'])('valida aporte vacío/cero/negativo (%s) en el esquema', (monto) => {
     const resultado = aporteSchema.safeParse({ monto, fechaAporte: hoyMeta(), nota: '' });
     expect(resultado.success).toBe(false);
@@ -352,49 +334,22 @@ describe('metas · fechas y botón de añadir', () => {
 });
 
 describe('metas · Ver aportes en la barra superior', () => {
-  const viaje: Meta = { ...laptop, id: 'meta-viaje', nombre: 'Viaje' };
-
-  it('está junto a «Nueva meta» y ya no aparece dentro de cada tarjeta', async () => {
-    montar([espacioPersonal], [laptop, viaje]);
+  it('es un enlace a la pantalla de aportes, junto a «Nueva meta» y fuera de las tarjetas', async () => {
+    montar([espacioPersonal], [laptop]);
     await screen.findByRole('heading', { name: 'Laptop' });
-    const botones = screen.getAllByRole('button', { name: 'Ver aportes' });
-    expect(botones).toHaveLength(1);
-    const barra = botones[0].closest('.barra-anadir');
-    expect(barra).toContainElement(screen.getByRole('button', { name: 'Nueva meta' }));
-    expect(botones[0].closest('.meta')).toBeNull();
+    const enlaces = screen.getAllByRole('link', { name: 'Ver aportes' });
+    expect(enlaces).toHaveLength(1);
+    expect(enlaces[0]).toHaveAttribute('href', '/metas/aportes?espacioId=espacio-personal');
+    expect(enlaces[0]).toHaveClass('boton', 'boton--secundario');
+    expect(enlaces[0].closest('.barra-anadir')).toContainElement(screen.getByRole('button', { name: 'Nueva meta' }));
+    expect(enlaces[0].closest('.meta')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Aportes' })).not.toBeInTheDocument();
   });
 
-  it('muestra los aportes de todas las metas y permite filtrar por una', async () => {
-    mocks.obtenerMeta.mockImplementation(async (id: string) => ({
-      ...(id === 'meta-viaje' ? viaje : laptop),
-      aportes: [{ id: `aporte-${id}`, monto: 100, fechaAporte: '2026-11-10', nota: id === 'meta-viaje' ? 'Hotel' : 'Teclado' }],
-    }));
-    montar([espacioPersonal], [laptop, viaje]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Ver aportes' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Aportes' });
-    expect(await within(dialogo).findByRole('region', { name: 'Historial de aportes de Laptop' })).toHaveTextContent('Teclado');
-    expect(within(dialogo).getByRole('region', { name: 'Historial de aportes de Viaje' })).toHaveTextContent('Hotel');
-
-    await userEvent.selectOptions(within(dialogo).getByLabelText('Meta'), 'meta-viaje');
-    expect(within(dialogo).queryByRole('region', { name: 'Historial de aportes de Laptop' })).not.toBeInTheDocument();
-    expect(within(dialogo).getByRole('region', { name: 'Historial de aportes de Viaje' })).toBeInTheDocument();
-    expect(mocks.obtenerMeta).toHaveBeenCalledTimes(2);
-  });
-
-  it('el rol LECTOR puede ver aportes aunque no pueda crear metas', async () => {
+  it('el rol LECTOR también puede ir a ver los aportes', async () => {
     montar([espacioFamiliar], [laptop]);
     await screen.findByText('Tu rol solo permite consultar las metas');
-    expect(await screen.findByRole('button', { name: 'Ver aportes' })).toBeEnabled();
+    expect(await screen.findByRole('link', { name: 'Ver aportes' })).toHaveAttribute('href', '/metas/aportes?espacioId=espacio-familiar');
     expect(screen.queryByRole('button', { name: 'Nueva meta' })).not.toBeInTheDocument();
-  });
-
-  it('si falla la carga, el error y el reintento se ven dentro de la ventana', async () => {
-    mocks.obtenerMeta.mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValueOnce({ ...laptop, aportes: [] });
-    montar([espacioPersonal], [laptop]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Ver aportes' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Aportes' });
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Sin conexión');
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Reintentar' }));
-    expect(await within(dialogo).findByText('Aún no hay aportes')).toBeInTheDocument();
   });
 });

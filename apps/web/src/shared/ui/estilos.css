@@ -229,10 +229,7 @@ a, .enlace { color: var(--oro-txt); font-weight: 600; text-decoration: none; bac
 .meta__historial li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .55rem 0; border-bottom: 1px solid var(--linea); }
 .meta__historial li:last-child { border-bottom: 0; }
 .meta__historial time { color: var(--muted); }
-.meta__historial h3 { margin: 0 0 .35rem; font-size: 1rem; }
-.metas__aportes { display: grid; gap: .75rem; }
-.metas__aportes .meta__historial { margin-top: 0; }
-.metas__aportes-reintentar { display: flex; margin-top: .5rem; }
+
 
 .saltar-contenido { position: fixed; z-index: 100; top: .5rem; left: .5rem; padding: .8rem 1rem; border-radius: 8px; background: #fff; color: var(--tinta); transform: translateY(-160%); }
 .saltar-contenido:focus { transform: translateY(0); }
@@ -470,6 +467,7 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .barra-herramientas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; }
 .barra-herramientas > .campo { flex: 1 1 200px; max-width: 340px; margin: 0; }
 /* Botones de la barra («Ver aportes» y «Nueva meta») lado a lado y a la misma altura. */
+.barra-anadir > a.boton { display: inline-flex; }
 .barra-anadir { display: flex; align-items: stretch; gap: .5rem; }
 .barra-anadir > .boton--secundario { width: auto; min-height: 48px; border-radius: 12px; }
 /* Móvil y tableta: barra fija sobre la navegación inferior, sin tapar el contenido. */
@@ -517,4 +515,25 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
   .selector-mes__panel .selector-mes__flecha:hover:not(:disabled), .selector-mes__mes:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--suave); }
   .selector-mes--sobre-oscuro .selector-mes__fila > .selector-mes__boton:hover,
   .selector-mes--sobre-oscuro .selector-mes__fila > .selector-mes__flecha:hover:not(:disabled) { background: rgba(255,255,255,.22); }
+}
+
+/* ---------- Pantalla de aportes: historial agrupado por meta ---------- */
+.metas-aportes__reintentar { display: flex; margin-top: .5rem; }
+.metas-aportes__cabecera { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.metas-aportes__cabecera h2 { margin: 0; overflow-wrap: anywhere; }
+.metas-aportes__resumen { margin: .35rem 0 .75rem; color: var(--texto-2); }
+.metas-aportes__lista { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.metas-aportes__evento { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: start; gap: .75rem; padding: .75rem; border: 1px solid var(--linea-suave); border-radius: 12px; background: var(--suave); }
+.metas-aportes__icono { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; color: var(--tinta); background: var(--gris-claro); font-weight: 700; }
+.metas-aportes__evento--aporte .metas-aportes__icono { color: #fff; background: var(--exito); }
+.metas-aportes__evento--lograda .metas-aportes__icono { color: var(--tinta); background: var(--oro); }
+.metas-aportes__detalle, .metas-aportes__montos { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
+.metas-aportes__montos { text-align: right; }
+.metas-aportes__montos strong { color: var(--exito); }
+@media (max-width: 420px) {
+  .metas-aportes__evento { grid-template-columns: 36px minmax(0, 1fr); }
+  .metas-aportes__montos { grid-column: 2; text-align: left; }
+}
+@media (min-width: 1024px) {
+  .metas-aportes .metas-aportes__grupo { grid-column: span 6; }
 }
