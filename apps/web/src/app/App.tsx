@@ -16,6 +16,7 @@ const MetasAportesPage = lazy(() => import('../features/metas/MetasAportesPage')
 const FamiliaPage = lazy(() => import('../features/familia/FamiliaPage'));
 const InvitacionPage = lazy(() => import('../features/familia/InvitacionPage'));
 const MovimientosPage = lazy(() => import('../features/movimientos/MovimientosPage'));
+const ReportesPage = lazy(() => import('../features/reportes/ReportesPage'));
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="/perfil" element={<PerfilPage />} />
             <Route path="/presupuestos" element={<PresupuestosPage />} />
             <Route path="/movimientos" element={<MovimientosPage />} />
+            <Route path="/reportes" element={<ReportesPage />} />
             <Route path="/metas" element={<MetasPage />} />
             <Route path="/metas/reportes" element={<MetasReportesPage />} />
             <Route path="/metas/aportes" element={<MetasAportesPage />} />

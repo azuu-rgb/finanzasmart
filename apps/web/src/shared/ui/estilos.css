@@ -563,3 +563,16 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .movimientos__formulario { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: .75rem; }
 .movimientos__formulario .campo { margin: 0; }
 .movimientos__acciones-formulario { display: flex; grid-column: 1 / -1; gap: .75rem; margin-top: .25rem; }
+
+/* ---------- Reportes ---------- */
+.reportes__filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: .75rem; }
+.reportes__filtros .campo { margin: 0; }
+.reportes__resumen { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.reportes__totales { display: grid; flex: 1; gap: .6rem; margin: 0; }
+.reportes__totales div { display: grid; gap: .1rem; }
+.reportes__totales dt { color: var(--muted); font-size: .78rem; }
+.reportes__totales dd { margin: 0; font-weight: 700; }
+.reportes__categorias { display: grid; gap: .8rem; margin: .5rem 0 0; }
+.reporte-categoria { display: grid !important; gap: .35rem; padding: .75rem 0 !important; }
+.reporte-categoria__fila { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.reporte-categoria__fila span { color: var(--muted); font-size: .85rem; white-space: nowrap; }
