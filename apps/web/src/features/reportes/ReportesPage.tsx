@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Alerta, Boton } from '../../shared/ui/ui';
 import { Selector } from '../../shared/ui/Selector';
 import { SelectorMes } from '../../shared/ui/SelectorMes';
@@ -124,6 +124,7 @@ export default function ReportesPage() {
             <option value="INGRESO">Ingresos</option>
           </Selector>
           <div className="barra-anadir">
+            <Link className="boton boton--secundario" to={`/analisis?${new URLSearchParams({ espacioId })}`}>Análisis</Link>
             <Boton variante="secundario" cargando={exportando} disabled={!reporte || reporte.total === 0}
               onClick={() => void exportar()}>Exportar CSV</Boton>
           </div>
