@@ -576,3 +576,25 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .reporte-categoria { display: grid !important; gap: .35rem; padding: .75rem 0 !important; }
 .reporte-categoria__fila { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .reporte-categoria__fila span { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+
+/* ---------- Análisis ---------- */
+.analisis__filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: .75rem; }
+.analisis__filtros .campo { margin: 0; }
+.analisis__resumen { margin: .75rem 0; color: var(--texto-2); }
+.analisis__totales { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 0; }
+.analisis__totales div { display: grid; gap: .1rem; padding: .75rem; border: 1px solid var(--linea-suave); border-radius: 12px; }
+.analisis__totales dt { color: var(--muted); font-size: .78rem; }
+.analisis__totales dd { margin: 0; font-weight: 700; }
+.analisis__recomendaciones { display: grid; gap: .8rem; margin: .5rem 0 0; }
+.analisis__recomendacion { display: grid !important; gap: .5rem; padding: .9rem !important; border: 1px solid var(--linea-suave); border-radius: 12px; }
+.analisis__recomendacion--aviso { border-left: 4px solid var(--oro); }
+.analisis__recomendacion--critica { border-left: 4px solid var(--error); }
+.analisis__recomendacion--info { border-left: 4px solid var(--muted); }
+.analisis__recomendacion-cabecera { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.analisis__recomendacion p { margin: 0; color: var(--texto-2); }
+.analisis__severidad { display: inline-flex; align-items: center; padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.analisis__severidad--info { background: var(--suave); color: var(--tinta); }
+.analisis__severidad--aviso { background: #fbf6ec; color: var(--oro-txt); }
+.analisis__severidad--critica { background: #fdecea; color: var(--error); }
+.analisis__recomendacion-acciones { display: flex; justify-content: flex-end; }
+.analisis__recomendacion-acciones .boton { min-height: 40px; }
