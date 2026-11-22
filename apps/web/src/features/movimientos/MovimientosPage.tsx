@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
@@ -381,7 +382,7 @@ export default function MovimientosPage() {
   };
 
   return (
-    <div className={`aplicacion-movil${!esLector ? ' aplicacion-movil--con-anadir' : ''}`}>
+    <div className={`aplicacion-movil${espacioId ? ' aplicacion-movil--con-anadir' : ''}`}>
       <EncabezadoOscuro titulo="Movimientos" detalle={`${total} movimiento${total === 1 ? '' : 's'} · ${formatearMes(periodo)}`} />
       <main id="contenido-principal" className="aplicacion-movil__contenido movimientos">
         <section className="panel barra-herramientas movimientos__filtros" aria-label="Filtros de movimientos">
@@ -426,9 +427,12 @@ export default function MovimientosPage() {
             <option value="">Todas</option>
             {cuentas.map((cuenta) => <option key={cuenta.id} value={cuenta.id}>{cuenta.nombre}</option>)}
           </Selector>
-          {!esLector && espacioId ? (
+          {espacioId ? (
             <div className="barra-anadir">
-              <BotonAnadir etiqueta="Nuevo movimiento" onClick={() => { setAviso(null); setMostrarNuevo(true); }} />
+              <Link className="boton boton--secundario" to={`/reportes?${new URLSearchParams({ espacioId })}`}>Reportes</Link>
+              {!esLector ? (
+                <BotonAnadir etiqueta="Nuevo movimiento" onClick={() => { setAviso(null); setMostrarNuevo(true); }} />
+              ) : null}
             </div>
           ) : null}
         </section>
