@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Alerta, Boton } from '../../shared/ui/ui';
 import { Selector } from '../../shared/ui/Selector';
 import { SelectorMes } from '../../shared/ui/SelectorMes';
-import { BarraProgreso, Dona, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
+import { BarraProgreso, COLORES_GRAFICOS, Dona, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { formatearMes, mesISO } from '../../shared/format/fechas';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -130,7 +130,10 @@ export default function ReportesPage() {
           </div>
         </section>
 
-        {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
+        {aviso ? (
+          <Alerta tipo={aviso.tipo} descartable alCerrar={() => setAviso(null)}
+            autoCerrarMs={aviso.tipo === 'exito' ? 5000 : undefined}>{aviso.texto}</Alerta>
+        ) : null}
 
         {cargando ? <p className="cargando-lista" role="status">Cargando reporte…</p>
           : errorCarga ? null
@@ -161,10 +164,14 @@ export default function ReportesPage() {
                 <section className="panel" aria-labelledby="reporte-distribucion">
                   <h2 id="reporte-distribucion">Distribución</h2>
                   <ul className="lista reportes__categorias" aria-label="Distribución por categoría">
-                    {reporte.categorias.map((categoria) => (
+                    {reporte.categorias.map((categoria, indice) => (
                       <li key={categoria.categoriaId ?? categoria.categoriaNombre} className="reporte-categoria">
                         <div className="reporte-categoria__fila">
-                          <strong>{categoria.categoriaNombre}</strong>
+                          <strong className="reporte-categoria__nombre">
+                            <span className="reporte-categoria__color" aria-hidden="true"
+                              style={{ background: COLORES_GRAFICOS[indice % COLORES_GRAFICOS.length] }} />
+                            {categoria.categoriaNombre}
+                          </strong>
                           <span>{dinero(categoria.total, moneda)} · {categoria.porcentaje}%</span>
                         </div>
                         <BarraProgreso porcentaje={categoria.porcentaje} etiqueta={`${categoria.categoriaNombre}: ${categoria.porcentaje}%`} />

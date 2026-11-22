@@ -121,7 +121,7 @@ function FormularioNuevo({
             <option key={cuenta.id} value={cuenta.id}>{cuenta.nombre}</option>
           ))}
         </Selector>
-        <Campo etiqueta="Fecha" type="date"
+        <Campo etiqueta="Fecha" type="date" max={hoyISO()}
           ayuda={<AyudaFecha prefijo="Se registrará el" valor={watch('fechaOperacion')} />}
           error={errors.fechaOperacion?.message} {...register('fechaOperacion')} />
         <Campo etiqueta="Descripción (opcional)" maxLength={200} error={errors.descripcion?.message}
@@ -211,7 +211,7 @@ function FormularioEdicion({
             <option key={cuenta.id} value={cuenta.id}>{cuenta.nombre}</option>
           ))}
         </Selector>
-        <Campo etiqueta="Fecha" type="date" error={errors.fechaOperacion?.message}
+        <Campo etiqueta="Fecha" type="date" max={hoyISO()} error={errors.fechaOperacion?.message}
           {...register('fechaOperacion')} />
         <Campo etiqueta="Descripción (opcional)" maxLength={200} error={errors.descripcion?.message}
           {...register('descripcion')} />
@@ -437,7 +437,10 @@ export default function MovimientosPage() {
           ) : null}
         </section>
 
-        {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
+        {aviso ? (
+          <Alerta tipo={aviso.tipo} descartable alCerrar={() => setAviso(null)}
+            autoCerrarMs={aviso.tipo === 'exito' ? 5000 : undefined}>{aviso.texto}</Alerta>
+        ) : null}
         {esLector ? <Alerta tipo="info">Tu rol solo permite consultar los movimientos</Alerta> : null}
 
         {!esLector && espacioId ? (

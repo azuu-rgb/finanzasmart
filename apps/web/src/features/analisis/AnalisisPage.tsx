@@ -170,7 +170,10 @@ export default function AnalisisPage() {
           </Selector>
         </section>
 
-        {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
+        {aviso ? (
+          <Alerta tipo={aviso.tipo} descartable alCerrar={() => setAviso(null)}
+            autoCerrarMs={aviso.tipo === 'exito' ? 5000 : undefined}>{aviso.texto}</Alerta>
+        ) : null}
 
         <section className="panel" aria-labelledby="analisis-proyeccion">
           <h2 id="analisis-proyeccion">Proyección de gastos</h2>

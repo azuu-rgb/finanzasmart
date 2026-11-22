@@ -142,6 +142,20 @@ describe('P2-01 · Registrar un gasto', () => {
     expect(r.body.codigo).toBe('DATOS_INVALIDOS');
   });
 
+  it('rechaza una fecha de operación futura', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+
+    const r = await c.http.post('/movimientos').set(bearer(verificacion.body.accessToken))
+      .send({ espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id, fechaOperacion: '2099-01-01' })
+      .expect(400);
+    expect(r.body.codigo).toBe('FECHA_INVALIDA');
+    expect(r.body.mensaje).toBe('La fecha de operación no puede ser futura');
+  });
+
   it('rechaza una categoría de ingreso para un gasto', async () => {
     const { verificacion } = await usuarioActivo(c);
     const usuarioId = verificacion.body.usuario.id as string;
@@ -425,6 +439,24 @@ describe('P2-03 · Editar un movimiento', () => {
     const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
       .send({ version: 1, monto: 500 }).expect(409);
     expect(r.body.codigo).toBe('CONFLICTO_VERSION');
+  });
+
+  it('rechaza una fecha futura al editar', async () => {
+    const { verificacion } = await usuarioActivo(c);
+    const usuarioId = verificacion.body.usuario.id as string;
+    const espacioId = await espacioPersonal(usuarioId);
+    const cuentaRow = await cuenta(espacioId);
+    const categoriaId = await categoria(espacioId, 'Alimentación');
+    const token = verificacion.body.accessToken as string;
+
+    const creado = await crearMovimiento(token, {
+      espacioId, tipo: 'GASTO', monto: 400, categoriaId, cuentaId: cuentaRow.id,
+    });
+
+    const r = await c.http.patch(`/movimientos/${creado.body.id}`).set(bearer(token))
+      .send({ version: 1, fechaOperacion: '2099-01-01' }).expect(400);
+    expect(r.body.codigo).toBe('FECHA_INVALIDA');
+    expect(r.body.mensaje).toBe('La fecha de operación no puede ser futura');
   });
 
   it('rechaza editar un movimiento ajeno sin permiso de edición total', async () => {

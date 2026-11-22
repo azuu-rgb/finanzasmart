@@ -60,7 +60,10 @@ a, .enlace { color: var(--oro-txt); font-weight: 600; text-decoration: none; bac
 .enlace-centro { text-align: center; margin: 1rem 0 0; font-size: .95rem; }
 .separador { border: 0; border-top: 1px solid var(--gris-claro); margin: 1.25rem 0 0; }
 
-.alerta { border-radius: 10px; padding: .75rem .9rem; margin: 0 0 1rem; font-size: .92rem; line-height: 1.4; }
+.alerta { display: flex; align-items: flex-start; gap: .5rem; border-radius: 10px; padding: .75rem .9rem; margin: 0 0 1rem; font-size: .92rem; line-height: 1.4; }
+.alerta__contenido { flex: 1; min-width: 0; }
+.alerta__cerrar { display: inline-grid; flex: 0 0 auto; width: 32px; height: 32px; margin: -.25rem -.35rem -.25rem 0; place-items: center; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.alerta__cerrar:hover { background: rgba(0,0,0,.06); }
 .alerta--error { background: #fdecea; color: #7a1b15; border: 1px solid #f5c2be; }
 .alerta--info { background: #eef4f5; color: #234; border: 1px solid #cfe0e3; }
 .alerta--exito { background: #e8f5ee; color: #14573a; border: 1px solid #bfe3cf; }
@@ -466,6 +469,7 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 /* ---------- Barra de herramientas: selectores y botón de añadir en una fila ---------- */
 .barra-herramientas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; }
 .barra-herramientas > .campo { flex: 1 1 200px; max-width: 340px; margin: 0; }
+.barra-herramientas > .selector-mes { flex: 1 1 240px; max-width: 300px; }
 /* Botones de la barra («Ver aportes» y «Nueva meta») lado a lado y a la misma altura. */
 .barra-anadir > a.boton { display: inline-flex; }
 .barra-anadir { display: flex; align-items: stretch; gap: .5rem; }
@@ -539,8 +543,7 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 }
 
 /* ---------- Movimientos: historial con filtros y alta/edición ---------- */
-.movimientos__filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: .75rem; }
-.movimientos__filtros .campo { margin: 0; }
+/* Los filtros usan `.barra-herramientas` (flex) para que el botón de añadir se acomode dentro del panel. */
 .movimientos__titulo { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .movimientos__titulo h2 { margin: 0; }
 .movimientos__lista { display: grid; gap: .15rem; margin: .5rem 0 0; }
@@ -565,8 +568,6 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .movimientos__acciones-formulario { display: flex; grid-column: 1 / -1; gap: .75rem; margin-top: .25rem; }
 
 /* ---------- Reportes ---------- */
-.reportes__filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: .75rem; }
-.reportes__filtros .campo { margin: 0; }
 .reportes__resumen { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .reportes__totales { display: grid; flex: 1; gap: .6rem; margin: 0; }
 .reportes__totales div { display: grid; gap: .1rem; }
@@ -575,12 +576,13 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .reportes__categorias { display: grid; gap: .8rem; margin: .5rem 0 0; }
 .reporte-categoria { display: grid !important; gap: .35rem; padding: .75rem 0 !important; }
 .reporte-categoria__fila { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.reporte-categoria__nombre { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
+.reporte-categoria__color { display: inline-block; flex: 0 0 12px; width: 12px; height: 12px; border-radius: 3px; }
 .reporte-categoria__fila span { color: var(--muted); font-size: .85rem; white-space: nowrap; }
 
 /* ---------- Análisis ---------- */
-.analisis__filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: .75rem; }
-.analisis__filtros .campo { margin: 0; }
 .analisis__resumen { margin: .75rem 0; color: var(--texto-2); }
+.analisis .grafico-linea { max-width: 420px; margin: 0 auto; }
 .analisis__totales { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 0; }
 .analisis__totales div { display: grid; gap: .1rem; padding: .75rem; border: 1px solid var(--linea-suave); border-radius: 12px; }
 .analisis__totales dt { color: var(--muted); font-size: .78rem; }

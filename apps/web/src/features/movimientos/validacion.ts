@@ -15,7 +15,8 @@ export const movimientoSchema = z.object({
   monto,
   categoriaId: z.string().min(1, 'Elige una categoría'),
   cuentaId: z.string().min(1, 'Elige una cuenta'),
-  fechaOperacion: z.string().min(1, 'Elige una fecha'),
+  fechaOperacion: z.string().min(1, 'Elige una fecha')
+    .refine((valor) => /^\d{4}-\d{2}-\d{2}$/.test(valor) && valor <= hoyISO(), 'La fecha no puede ser futura'),
   descripcion: z.string().max(200, 'La descripción no puede exceder 200 caracteres').default(''),
   notas: z.string().max(1000, 'Las notas no pueden exceder 1000 caracteres').default(''),
 });
