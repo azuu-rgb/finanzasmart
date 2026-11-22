@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/http/client';
 import type { Espacio } from '../../src/features/auth/api';
+import { movimientoSchema } from '../../src/features/movimientos/validacion';
 
 const mocks = vi.hoisted(() => ({
   listarMovimientos: vi.fn(),
@@ -69,6 +70,20 @@ beforeEach(() => {
   mocks.eliminarMovimiento.mockResolvedValue({ id: 'mov-1', eliminado: true });
 });
 
+describe('validación de movimientos', () => {
+  it('rechaza una fecha futura', () => {
+    const resultado = movimientoSchema.safeParse({
+      tipo: 'GASTO', monto: '100', categoriaId: 'cat-alimentos', cuentaId: 'cuenta-efectivo',
+      fechaOperacion: '2099-01-01', descripcion: '', notas: '',
+    });
+    expect(resultado.success).toBe(false);
+    if (!resultado.success) {
+      expect(resultado.error.issues.find((issue) => issue.path[0] === 'fechaOperacion')?.message)
+        .toBe('La fecha no puede ser futura');
+    }
+  });
+});
+
 describe('MovimientosPage', () => {
   it('muestra el historial con categoría, cuenta y monto formateado', async () => {
     montar();
@@ -93,6 +108,8 @@ describe('MovimientosPage', () => {
       categoriaId: 'cat-alimentos', cuentaId: 'cuenta-efectivo',
     })));
     expect(await screen.findByText('Movimiento registrado')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+    expect(screen.queryByText('Movimiento registrado')).not.toBeInTheDocument();
   });
 
   it('filtra por tipo y envía el parámetro a la API', async () => {

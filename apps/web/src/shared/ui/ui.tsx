@@ -1,4 +1,4 @@
-import { ButtonHTMLAttributes, forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
+import { ButtonHTMLAttributes, forwardRef, InputHTMLAttributes, ReactNode, useEffect, useId, useRef } from 'react';
 
 export function Logo() {
   return (
@@ -17,8 +17,29 @@ export function Tarjeta({ children, ancho = 'normal' }: { children: ReactNode; a
   );
 }
 
-export function Alerta({ tipo = 'error', children }: { tipo?: 'error' | 'info' | 'exito'; children: ReactNode }) {
-  return <div className={`alerta alerta--${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>{children}</div>;
+export function Alerta({ tipo = 'error', children, descartable = false, alCerrar, autoCerrarMs }: {
+  tipo?: 'error' | 'info' | 'exito';
+  children: ReactNode;
+  descartable?: boolean;
+  alCerrar?: () => void;
+  autoCerrarMs?: number;
+}) {
+  const cerrarRef = useRef(alCerrar);
+  useEffect(() => { cerrarRef.current = alCerrar; }, [alCerrar]);
+  useEffect(() => {
+    if (!autoCerrarMs) return;
+    const id = window.setTimeout(() => cerrarRef.current?.(), autoCerrarMs);
+    return () => window.clearTimeout(id);
+  }, [autoCerrarMs]);
+
+  return (
+    <div className={`alerta alerta--${tipo}`}>
+      <div className="alerta__contenido" role={tipo === 'error' ? 'alert' : 'status'}>{children}</div>
+      {descartable && alCerrar ? (
+        <button type="button" className="alerta__cerrar" aria-label="Cerrar aviso" onClick={alCerrar}>×</button>
+      ) : null}
+    </div>
+  );
 }
 
 interface CampoProps extends InputHTMLAttributes<HTMLInputElement> { etiqueta: string; error?: string; ayuda?: ReactNode; derecha?: ReactNode }

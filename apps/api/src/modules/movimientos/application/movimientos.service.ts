@@ -216,5 +216,8 @@ export class MovimientosService {
     if (!formatoValido) {
       throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'FECHA_INVALIDA', 'La fecha de operación no es válida');
     }
+    if (fecha > fechaHoyMexico()) {
+      throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'FECHA_INVALIDA', 'La fecha de operación no puede ser futura');
+    }
   }
 }

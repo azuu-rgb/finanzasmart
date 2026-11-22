@@ -6,7 +6,7 @@ import { formatearMes, SIN_FECHA } from '../../format/fechas';
 import { useMediaQuery } from '../useMediaQuery';
 import './graficos.css';
 
-const COLORES = ['#b98a3e', '#8fc4bf', '#12262a', '#9a7030', '#5b6b6e', '#d4b77a'];
+export const COLORES_GRAFICOS = ['#b98a3e', '#8fc4bf', '#12262a', '#9a7030', '#5b6b6e', '#d4b77a'];
 
 export interface SegmentoGrafico {
   nombre: string;
@@ -38,7 +38,7 @@ export function Dona({ segmentos, porcentaje, etiqueta = 'gastado' }: {
           recorrido += fraccion * circunferencia;
           return (
             <circle key={segmento.nombre} cx="50" cy="50" r={radio} fill="none"
-              stroke={segmento.color ?? COLORES[indice % COLORES.length]} strokeWidth="12"
+              stroke={segmento.color ?? COLORES_GRAFICOS[indice % COLORES_GRAFICOS.length]} strokeWidth="12"
               strokeDasharray={`${fraccion * circunferencia} ${circunferencia}`}
               strokeDashoffset={-offset} transform="rotate(-90 50 50)" />
           );
@@ -193,14 +193,14 @@ export function BarraApilada({ segmentos }: { segmentos: SegmentoApilado[] }) {
         {segmentos.filter((s) => s.valor > 0).map((segmento, indice) => (
           <span key={segmento.nombre} style={{
             width: `${segmento.valor / total * 100}%`,
-            background: segmento.color ?? COLORES[indice % COLORES.length],
+            background: segmento.color ?? COLORES_GRAFICOS[indice % COLORES_GRAFICOS.length],
           }} />
         ))}
       </div>
       <figcaption className="grafico-apilado__leyenda">
         {segmentos.filter((s) => s.valor > 0).map((segmento, indice) => (
           <span key={segmento.nombre}>
-            <i style={{ background: segmento.color ?? COLORES[indice % COLORES.length] }} />
+            <i style={{ background: segmento.color ?? COLORES_GRAFICOS[indice % COLORES_GRAFICOS.length] }} />
             {segmento.nombre} · {Math.round(segmento.valor / total * 100)}%
           </span>
         ))}
