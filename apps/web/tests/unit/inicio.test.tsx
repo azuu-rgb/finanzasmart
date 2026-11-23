@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ salir: vi.fn(), listarPresupuestos: vi.fn(), listarMetas: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  salir: vi.fn(), listarPresupuestos: vi.fn(), listarMetas: vi.fn(), obtenerReporteCategorias: vi.fn(),
+}));
 vi.mock('../../src/features/auth/AuthContext', () => ({
   useAuth: () => ({
     contexto: {
@@ -14,6 +16,12 @@ vi.mock('../../src/features/auth/AuthContext', () => ({
 }));
 vi.mock('../../src/features/presupuestos/api', () => ({ listarPresupuestos: mocks.listarPresupuestos }));
 vi.mock('../../src/features/metas/api', () => ({ listarMetas: mocks.listarMetas }));
+vi.mock('../../src/features/reportes/api', () => ({ obtenerReporteCategorias: mocks.obtenerReporteCategorias }));
+
+// Por defecto, sin movimientos: cada mes devuelve total 0.
+beforeEach(() => {
+  mocks.obtenerReporteCategorias.mockImplementation(async ({ tipo }: { tipo: string }) => ({ desde: null, hasta: null, tipo, total: 0, categorias: [] }));
+});
 
 import InicioPage from '../../src/features/auth/pages/InicioPage';
 
@@ -126,5 +134,77 @@ describe('InicioPage: selector de mes legible', () => {
     expect(selector).toHaveAccessibleName('Mes Noviembre 2026');
     expect(selector.closest('.selector-mes')).toHaveClass('selector-mes--sobre-oscuro');
     expect(mocks.listarPresupuestos).toHaveBeenCalledWith('personal-1', '2026-11');
+  });
+});
+
+describe('InicioPage: gráfica de ingresos y gastos con datos reales', () => {
+  const totales: Record<string, { INGRESO: number; GASTO: number }> = {
+    '2026-06': { INGRESO: 0, GASTO: 0 },
+    '2026-07': { INGRESO: 12000, GASTO: 8000 },
+    '2026-08': { INGRESO: 12000, GASTO: 9500 },
+    '2026-09': { INGRESO: 15000, GASTO: 7000 },
+    '2026-10': { INGRESO: 12000, GASTO: 13000 },
+    '2026-11': { INGRESO: 14000, GASTO: 6000 },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 17, 10));
+    mocks.listarPresupuestos.mockResolvedValue([]);
+    mocks.listarMetas.mockResolvedValue([]);
+    mocks.obtenerReporteCategorias.mockImplementation(async ({ desde, tipo }: { desde: string; tipo: 'INGRESO' | 'GASTO' }) => ({
+      desde, hasta: null, tipo, total: totales[desde.slice(0, 7)]?.[tipo] ?? 0, categorias: [],
+    }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('pide ingresos y gastos de los 6 meses que terminan en el mes elegido, con rangos de mes completos', async () => {
+    mostrarInicio();
+    await screen.findByRole('heading', { name: 'Tus metas' });
+    await waitFor(() => expect(mocks.obtenerReporteCategorias).toHaveBeenCalledTimes(12));
+    expect(mocks.obtenerReporteCategorias).toHaveBeenCalledWith({ espacioId: 'personal-1', desde: '2026-06-01', hasta: '2026-06-30', tipo: 'INGRESO' });
+    expect(mocks.obtenerReporteCategorias).toHaveBeenCalledWith({ espacioId: 'personal-1', desde: '2026-11-01', hasta: '2026-11-30', tipo: 'GASTO' });
+    expect(mocks.obtenerReporteCategorias).not.toHaveBeenCalledWith(expect.objectContaining({ desde: '2026-12-01' }));
+  });
+
+  it('dibuja las barras con los totales y muestra el balance del mes elegido', async () => {
+    mostrarInicio();
+    const grafica = await screen.findByRole('img', { name: /Ingresos y gastos de 6 meses/ });
+    expect(grafica.getAttribute('aria-label')).toContain('Nov: ingresos 14000, gastos 6000');
+    expect(grafica.getAttribute('aria-label')).toContain('Oct: ingresos 12000, gastos 13000');
+    const resumen = screen.getByLabelText('Resumen de Noviembre 2026');
+    expect(resumen.tagName).toBe('DL');
+    expect(resumen).toHaveTextContent('Ingresos de Noviembre 2026$14,000.00');
+    expect(resumen).toHaveTextContent('Gastos$6,000.00');
+    expect(resumen).toHaveTextContent('Balance+$8,000.00 a favor');
+    await screen.findByRole('heading', { name: 'Tus metas' });
+  });
+
+  it('al cambiar de mes recalcula la serie y marca el balance negativo con texto, no solo color', async () => {
+    mostrarInicio();
+    await screen.findByRole('img', { name: /Ingresos y gastos de 6 meses/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Octubre 2026' }));
+    await waitFor(() => expect(mocks.obtenerReporteCategorias).toHaveBeenCalledWith(expect.objectContaining({ desde: '2026-05-01', hasta: '2026-05-31' })));
+    const resumen = await screen.findByLabelText('Resumen de Octubre 2026');
+    expect(resumen).toHaveTextContent('Balance−$1,000.00 en contra');
+    await screen.findByRole('heading', { name: 'Tus metas' });
+  });
+
+  it('sin movimientos muestra el estado vacío de la gráfica', async () => {
+    mocks.obtenerReporteCategorias.mockImplementation(async ({ tipo }: { tipo: string }) => ({ desde: null, hasta: null, tipo, total: 0, categorias: [] }));
+    mostrarInicio();
+    expect(await screen.findByText('Aún no hay movimientos para graficar')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Resumen de/)).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Tus metas' });
+  });
+
+  it('si fallan los reportes avisa solo en la gráfica y permite reintentar', async () => {
+    mocks.obtenerReporteCategorias.mockRejectedValueOnce(new Error('Sin conexión'));
+    mostrarInicio();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión');
+    expect(screen.getByRole('heading', { name: 'Tus metas' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('img', { name: /Ingresos y gastos de 6 meses/ })).toBeInTheDocument();
   });
 });

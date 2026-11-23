@@ -600,3 +600,14 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .analisis__severidad--critica { background: #fdecea; color: var(--error); }
 .analisis__recomendacion-acciones { display: flex; justify-content: flex-end; }
 .analisis__recomendacion-acciones .boton { min-height: 40px; }
+
+/* ---------- Inicio: balance del mes bajo la gráfica de ingresos y gastos ---------- */
+.inicio__balance { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .5rem .75rem; margin: .75rem 0 0; }
+.inicio__balance > div { display: grid; gap: .1rem; min-width: 0; padding: .6rem .7rem; border: 1px solid var(--linea-suave); border-radius: 12px; }
+.inicio__balance dt { color: var(--muted); font-size: .78rem; }
+.inicio__balance dt .fecha { color: inherit; font-size: inherit; font-weight: 600; }
+.inicio__balance dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.inicio__balance--positivo { color: var(--exito); }
+.inicio__balance--negativo { color: var(--error); }
+.inicio__balance-texto { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; }
+.inicio__reintentar { display: flex; margin-top: .5rem; }
