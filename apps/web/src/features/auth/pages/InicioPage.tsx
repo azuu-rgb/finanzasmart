@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { Alerta } from '../../../shared/ui/ui';
+import { Alerta, Boton } from '../../../shared/ui/ui';
 import {
   Anillo, BarrasMensuales, BarraProgreso, EncabezadoOscuro, EtiquetaEstado,
   NavegacionInferior,
 } from '../../../shared/ui/graficos';
 import { listarPresupuestos, Presupuesto } from '../../presupuestos/api';
 import { listarMetas, Meta } from '../../metas/api';
-import { mesISO } from '../../../shared/format/fechas';
+import { formatearMes, mesISO } from '../../../shared/format/fechas';
+import { obtenerResumenMensual, ResumenMes } from '../../reportes/resumenMensual';
 import { SelectorMes } from '../../../shared/ui/SelectorMes';
 
 function dinero(monto: number, moneda: string) {
@@ -74,6 +75,10 @@ export default function InicioPage() {
   const [metas, setMetas] = useState<Meta[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [serie, setSerie] = useState<ResumenMes[]>([]);
+  const [cargandoSerie, setCargandoSerie] = useState(true);
+  const [errorSerie, setErrorSerie] = useState<string | null>(null);
+  const [reintentoSerie, setReintentoSerie] = useState(0);
   const espacio = contexto?.espacios.find((item) => item.tipo === 'PERSONAL') ?? contexto?.espacios[0];
   const moneda = espacio?.moneda ?? 'MXN';
 
@@ -99,6 +104,30 @@ export default function InicioPage() {
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
   }, [espacio?.id, periodo]);
+
+  // Ingresos y gastos de los últimos 6 meses (hasta el mes elegido). Va aparte para que un fallo aquí
+  // no oculte el resto del resumen.
+  useEffect(() => {
+    let vigente = true;
+    if (!espacio) {
+      setSerie([]);
+      setCargandoSerie(false);
+      return () => { vigente = false; };
+    }
+    setCargandoSerie(true);
+    setErrorSerie(null);
+    obtenerResumenMensual(espacio.id, periodo)
+      .then((datos) => { if (vigente) setSerie(datos); })
+      .catch((e: unknown) => {
+        if (vigente) setErrorSerie(e instanceof Error ? e.message : 'No pudimos cargar tus ingresos y gastos');
+      })
+      .finally(() => { if (vigente) setCargandoSerie(false); });
+    return () => { vigente = false; };
+  }, [espacio?.id, periodo, reintentoSerie]);
+
+  const hayMovimientos = serie.some((mes) => mes.ingresos > 0 || mes.gastos > 0);
+  const mesElegido = serie.find((mes) => mes.mes === periodo);
+  const balance = mesElegido ? mesElegido.ingresos - mesElegido.gastos : 0;
 
   const activos = useMemo(() => presupuestos.filter((p) => p.activo), [presupuestos]);
   const totalLimites = activos.reduce((suma, p) => suma + p.limite, 0);
@@ -136,7 +165,33 @@ export default function InicioPage() {
                 <h2 id="grafica-mensual">Ingresos y gastos</h2>
                 <Link to="/movimientos">Ver movimientos</Link>
               </div>
-              <BarrasMensuales meses={[]} />
+              {cargandoSerie ? <p className="cargando-lista" role="status">Cargando ingresos y gastos…</p>
+                : errorSerie ? (
+                  <Alerta>
+                    {errorSerie}
+                    <Boton variante="secundario" tamano="compacto" className="inicio__reintentar"
+                      onClick={() => setReintentoSerie((n) => n + 1)}>Reintentar</Boton>
+                  </Alerta>
+                ) : (
+                  <>
+                    <BarrasMensuales meses={hayMovimientos
+                      ? serie.map((mes) => ({ mes: mes.etiqueta, ingresos: mes.ingresos, gastos: mes.gastos }))
+                      : []} />
+                    {mesElegido && hayMovimientos ? (
+                      <dl className="inicio__balance" aria-label={`Resumen de ${formatearMes(periodo)}`}>
+                        <div><dt>Ingresos de <span className="fecha">{formatearMes(periodo)}</span></dt><dd>{dinero(mesElegido.ingresos, moneda)}</dd></div>
+                        <div><dt>Gastos</dt><dd>{dinero(mesElegido.gastos, moneda)}</dd></div>
+                        <div>
+                          <dt>Balance</dt>
+                          <dd className={balance < 0 ? 'inicio__balance--negativo' : 'inicio__balance--positivo'}>
+                            {balance < 0 ? '−' : '+'}{dinero(Math.abs(balance), moneda)}
+                            <span className="inicio__balance-texto">{balance < 0 ? ' en contra' : ' a favor'}</span>
+                          </dd>
+                        </div>
+                      </dl>
+                    ) : null}
+                  </>
+                )}
             </section>
             {alertaPresupuesto ? (
               <section className="panel inicio__alerta-presupuesto" aria-labelledby="alerta-presupuesto">
