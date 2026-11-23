@@ -3,6 +3,7 @@ import { DatabaseService } from '../../../common/db/database.service';
 import { ErrorNegocio } from '../../auth/application/errores';
 import { ActualizarMovimientoDto, CrearMovimientoDto, MovimientosQueryDto } from './dto';
 import { EspacioMov, MovimientoRow, MovimientosRepository } from '../infrastructure/movimientos.repository';
+import { NotificacionesService } from '../../notificaciones/application/notificaciones.service';
 
 const errorEspacio = () => new ErrorNegocio(HttpStatus.NOT_FOUND, 'ESPACIO_NO_ENCONTRADO', 'No encontramos el espacio');
 const errorPermiso = () => new ErrorNegocio(HttpStatus.FORBIDDEN, 'SIN_PERMISO', 'No tienes permiso para registrar movimientos en este espacio');
@@ -54,7 +55,11 @@ function esViolacionFk(error: unknown, constraints: string[]): boolean {
 
 @Injectable()
 export class MovimientosService {
-  constructor(private readonly db: DatabaseService, private readonly repo: MovimientosRepository) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly repo: MovimientosRepository,
+    private readonly notificaciones: NotificacionesService,
+  ) {}
 
   async crear(usuarioId: string, dto: CrearMovimientoDto) {
     const monto = dto.monto;
@@ -85,6 +90,9 @@ export class MovimientosService {
 
         const movimiento = await this.repo.obtener(db, id);
         if (!movimiento) throw errorMovimiento();
+        if (dto.tipo === 'GASTO') {
+          await this.notificaciones.evaluarPresupuestos(db, espacio.id, dto.categoriaId, fechaOperacion);
+        }
         const saldoCuenta = await this.repo.saldoCuenta(db, dto.cuentaId);
         return { ...presentar(movimiento), saldoCuenta };
       }, usuarioId);
