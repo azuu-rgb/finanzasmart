@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   verInvitacion: vi.fn(),
   aceptarInvitacion: vi.fn(),
   unirseFamilia: vi.fn(),
+  obtenerResumenFamiliar: vi.fn(),
+  obtenerResumenMensual: vi.fn(),
+  obtenerReporteCategorias: vi.fn(),
   refrescarContexto: vi.fn(),
   useAuth: vi.fn(),
   listarMovimientos: vi.fn(),
@@ -27,6 +30,13 @@ vi.mock('../../src/features/familia/api', () => ({
   verInvitacion: mocks.verInvitacion,
   aceptarInvitacion: mocks.aceptarInvitacion,
   unirseFamilia: mocks.unirseFamilia,
+  obtenerResumenFamiliar: mocks.obtenerResumenFamiliar,
+}));
+vi.mock('../../src/features/reportes/resumenMensual', () => ({
+  obtenerResumenMensual: mocks.obtenerResumenMensual,
+}));
+vi.mock('../../src/features/reportes/api', () => ({
+  obtenerReporteCategorias: mocks.obtenerReporteCategorias,
 }));
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
 vi.mock('../../src/features/movimientos/api', () => ({ listarMovimientos: mocks.listarMovimientos }));
@@ -85,6 +95,10 @@ beforeEach(() => {
   mocks.verInvitacion.mockResolvedValue(invitacion);
   mocks.aceptarInvitacion.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
   mocks.unirseFamilia.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
+  mocks.obtenerResumenMensual.mockResolvedValue([]);
+  mocks.obtenerReporteCategorias.mockResolvedValue({
+    desde: '2026-11-01', hasta: '2026-11-30', tipo: 'GASTO', total: 0, categorias: [],
+  });
   mocks.refrescarContexto.mockResolvedValue(undefined);
   mocks.listarMovimientos.mockResolvedValue({ items: [], total: 0, pagina: 1, limite: 100 });
 });
@@ -146,6 +160,22 @@ describe('FamiliaPage', () => {
       .toHaveAttribute('href', '/familia/familia-id/resumen');
     expect(screen.getByRole('link', { name: 'Movimientos de la familia' }))
       .toHaveAttribute('href', '/movimientos?espacioId=espacio-familia');
+  });
+
+  it('muestra las gráficas del hogar con datos del espacio familiar', async () => {
+    mocks.obtenerResumenMensual.mockResolvedValue([
+      { mes: '2026-11', etiqueta: 'Nov', ingresos: 2000, gastos: 800 },
+    ]);
+    mocks.obtenerReporteCategorias.mockResolvedValue({
+      desde: '2026-11-01', hasta: '2026-11-30', tipo: 'GASTO', total: 500,
+      categorias: [{ categoriaId: 'cat-alimentos', categoriaNombre: 'Alimentación', total: 500, porcentaje: 100 }],
+    });
+
+    renderFamilia([espacioFamiliar], familia);
+    expect(await screen.findByRole('heading', { name: 'Ingresos y gastos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gastos por integrante' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gastos por categoría' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ingresos por categoría' })).toBeInTheDocument();
   });
 
   it('se une a una familia con un código y refresca el contexto', async () => {
