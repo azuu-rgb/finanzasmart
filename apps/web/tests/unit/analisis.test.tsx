@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   obtenerProyeccion: vi.fn(),
   obtenerRecomendaciones: vi.fn(),
   descartarRecomendacion: vi.fn(),
+  obtenerConsejos: vi.fn(),
   useAuth: vi.fn(),
 }));
 
@@ -15,6 +16,7 @@ vi.mock('../../src/features/analisis/api', () => ({
   obtenerProyeccion: mocks.obtenerProyeccion,
   obtenerRecomendaciones: mocks.obtenerRecomendaciones,
   descartarRecomendacion: mocks.descartarRecomendacion,
+  obtenerConsejos: mocks.obtenerConsejos,
 }));
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
 
@@ -61,6 +63,7 @@ function montar(p: unknown = proyeccion, r: unknown = recomendaciones) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.descartarRecomendacion.mockResolvedValue({ id: 'rec-1', descartada: true });
+  mocks.obtenerConsejos.mockResolvedValue({ disponible: false, mensaje: 'Registra tus ingresos y gastos para recibir consejos de ahorro.' });
 });
 
 describe('AnalisisPage', () => {
@@ -99,5 +102,46 @@ describe('AnalisisPage', () => {
   it('muestra el estado sin recomendaciones relevantes', async () => {
     montar(proyeccion, { disponible: true, recomendaciones: [] });
     expect(await screen.findByText('No encontramos cambios relevantes en tus hábitos.')).toBeInTheDocument();
+  });
+});
+
+describe('Consejos para ahorrar', () => {
+  const consejosIa = {
+    disponible: true, origen: 'IA', modelo: 'gemini', generadoEn: '2026-11-20T10:00:00Z',
+    consejos: [{ titulo: 'Cocina en casa', mensaje: 'Comer fuera es tu mayor gasto.', categoria: 'Alimentación', ahorroMensualEstimado: 450 }],
+  };
+
+  it('muestra los consejos generados con IA, el ahorro estimado y la aclaración', async () => {
+    mocks.obtenerConsejos.mockResolvedValue(consejosIa);
+    montar();
+    expect(await screen.findByText('Cocina en casa')).toBeInTheDocument();
+    expect(mocks.obtenerConsejos).toHaveBeenCalledWith('espacio-personal');
+    expect(screen.getByText('Generado con IA')).toBeInTheDocument();
+    expect(screen.getByText(/\$450 al mes/)).toBeInTheDocument();
+    expect(screen.getByText('Categoría: Alimentación')).toBeInTheDocument();
+    expect(screen.getByText(/No son asesoría financiera profesional/)).toBeInTheDocument();
+  });
+
+  it('muestra consejos básicos con el aviso cuando la IA no está disponible', async () => {
+    mocks.obtenerConsejos.mockResolvedValue({
+      ...consejosIa, origen: 'REGLAS', modelo: null,
+      aviso: 'No pudimos generar consejos con IA en este momento; te mostramos consejos básicos.',
+    });
+    montar();
+    expect(await screen.findByText('Consejos básicos')).toBeInTheDocument();
+    expect(screen.getByText(/No pudimos generar consejos con IA/)).toBeInTheDocument();
+  });
+
+  it('pide registrar movimientos cuando no hay datos', async () => {
+    montar();
+    expect(await screen.findByText('Registra tus ingresos y gastos para recibir consejos de ahorro.')).toBeInTheDocument();
+  });
+
+  it('permite reintentar si falla la carga', async () => {
+    mocks.obtenerConsejos.mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValueOnce(consejosIa);
+    montar();
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Cocina en casa')).toBeInTheDocument();
   });
 });

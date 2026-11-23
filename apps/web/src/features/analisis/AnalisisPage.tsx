@@ -9,6 +9,7 @@ import {
   HistoricoMes, Proyeccion, ProyeccionMes, Recomendaciones, Severidad,
   descartarRecomendacion, obtenerProyeccion, obtenerRecomendaciones,
 } from './api';
+import { ConsejosAhorro } from './ConsejosAhorro';
 
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', {
@@ -153,7 +154,7 @@ export default function AnalisisPage() {
 
   return (
     <div className="aplicacion-movil">
-      <EncabezadoOscuro titulo="Análisis" regreso="/reportes" detalle="Proyección y recomendaciones" />
+      <EncabezadoOscuro titulo="Análisis" regreso="/reportes" detalle="Proyección, recomendaciones y consejos" />
       <main id="contenido-principal" className="aplicacion-movil__contenido analisis">
         <section className="panel barra-herramientas analisis__filtros" aria-label="Filtros de análisis">
           {tienePersonalYFamiliar ? (
@@ -223,6 +224,8 @@ export default function AnalisisPage() {
                       </ul>
                     )}
         </section>
+
+        {espacioId ? <ConsejosAhorro espacioId={espacioId} moneda={moneda} /> : null}
       </main>
       <NavegacionInferior />
     </div>
