@@ -8,6 +8,13 @@ export class CrearFamiliaDto {
   nombre: string;
 }
 
+export class UnirseFamiliaDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @Length(8, 20, { message: 'El código debe tener el formato FAM-XXXX-XXXX' })
+  codigo: string;
+}
+
 export class CrearInvitacionDto {
   @Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
   @IsEmail({}, { message: 'El correo no es válido' })

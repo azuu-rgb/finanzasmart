@@ -78,3 +78,9 @@ export interface ResumenFamiliar {
 }
 
 export const obtenerResumenFamiliar = (id: string) => api<ResumenFamiliar>(`/familias/${id}/resumen`);
+
+export const unirseFamilia = (codigo: string) =>
+  api<{ familiaId: string; familia: string; rol: RolFamilia; yaEraMiembro?: boolean }>(
+    '/familias/unirse',
+    { method: 'POST', json: { codigo } },
+  );

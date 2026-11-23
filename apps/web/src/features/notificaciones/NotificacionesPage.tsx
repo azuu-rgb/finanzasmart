@@ -49,7 +49,7 @@ export default function NotificacionesPage() {
       <EncabezadoOscuro titulo="Notificaciones" regreso="/inicio"
         detalle={noLeidas > 0 ? `${noLeidas} sin leer` : 'Todo al día'} />
       <main id="contenido-principal" className="aplicacion-movil__contenido notificaciones">
-        {error ? <Alerta>{error}</Alerta> : null}
+        {error ? <Alerta descartable alCerrar={() => setError(null)}>{error}</Alerta> : null}
         {cargando ? <p className="cargando-lista" role="status">Cargando notificaciones…</p>
           : items.length === 0 ? <p className="muted">No tienes notificaciones</p>
             : (
