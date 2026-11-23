@@ -46,6 +46,7 @@ Endpoints presentes hoy (controladores):
 - `cuentas`: `GET`
 - `reportes`: `GET categorias`, `POST exportar`
 - `analisis`: `GET proyeccion`, `GET recomendaciones`, `PATCH recomendaciones/:id/descartar`
+- `consejos`: `GET` (consejos de ahorro con IA vía Gemini, con respaldo por reglas; caché diaria en `consejo_ia`, migración 0005)
 - `notificaciones`: `GET`, `PATCH :id/leida`
 - plataforma: `healthz`, `readyz`, `version`
 
@@ -55,4 +56,5 @@ Base de datos: el esquema inicial (`apps/api/db/migrations/0001_esquema_inicial.
 
 - El código implementa **más** de lo que pide la historia P1-01 (añadió registro y verificación por correo como prerrequisito de "Iniciar sesión").
 - P1-09 no añade un endpoint nuevo: reutiliza `GET /movimientos` (motor de P2-05) apuntando al espacio familiar, tal como se acordó en la planeación.
+- Extra sobre P2-08: la sección "Consejos para ahorrar" de Análisis usa Gemini si existe `GEMINI_API_KEY`; si no, o si falla, muestra consejos calculados por reglas.
 - P1-04 genera las alertas de forma síncrona dentro de la transacción del movimiento (sin job programado), suficiente para el MVP.
