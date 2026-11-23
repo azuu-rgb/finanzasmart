@@ -105,6 +105,7 @@ Las alertas de presupuesto se generan al registrar un GASTO: se evalúan los pre
 | `POST /familias` | Crea una familia, agrega al usuario como ADMIN y crea su espacio financiero familiar |
 | `GET /familias/:id` | Consulta familia y miembros activos; solo los roles con `FAMILIA_INVITAR` ven invitaciones pendientes |
 | `GET /familias/:id/resumen` | Resumen consolidado del mes: saldo, ingresos, gastos, presupuestos y aportes a metas de todos los integrantes |
+| `POST /familias/unirse` | Une al usuario autenticado a una familia mediante su código `FAM-XXXX-XXXX` (entra como EDITOR) |
 | `POST /familias/:id/invitaciones` | Envía una invitación a un correo con rol EDITOR o LECTOR (10 solicitudes por minuto) |
 | `POST /familias/:id/invitaciones/:invitacionId/cancelar` | Cancela una invitación pendiente |
 | `GET /invitaciones/:token` | Consulta públicamente la familia, rol, estado, vencimiento y correo enmascarado (20 solicitudes por minuto) |

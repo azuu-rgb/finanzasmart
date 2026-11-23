@@ -21,7 +21,7 @@ Fuente de historias: `FinanzasSmart_Historias_Usuario_Persona1_Persona2.pdf` (17
 | P1-04 | Recibir alerta de presupuesto | ✅ Implementada | `apps/api/src/modules/notificaciones` (`GET /notificaciones`, `PATCH /notificaciones/:id/leida`); se evalúan los presupuestos al registrar un GASTO (`movimientos.service.crear`) y se generan `alerta_presupuesto` (UMBRAL/EXCEDIDO) + `notificacion`; tests `notificaciones.spec.ts`; web `Campana` + `NotificacionesPage`. |
 | P1-05 | Crear meta de ahorro | ✅ Implementada | `apps/api/src/modules/metas` (`GET/POST /metas`, `PATCH /metas/{id}`); tests `metas.spec.ts`; web `MetasPage`. |
 | P1-06 | Registrar aporte a meta | ✅ Implementada | `apps/api/src/modules/metas` (`POST /metas/{id}/aportes`, `GET /metas/{id}`); tests `metas.spec.ts` (describe "P1-06 · Aportes a metas"). |
-| P1-07 | Invitar a un integrante | ✅ Implementada | `apps/api/src/modules/familias` (`POST /familias`, `POST /familias/{id}/invitaciones`, `POST /invitaciones/{token}/aceptar`, cancelar, consultar); tests `familias.spec.ts`; web `FamiliaPage`/`InvitacionPage`. |
+| P1-07 | Invitar a un integrante | ✅ Implementada | `apps/api/src/modules/familias` (`POST /familias`, `POST /familias/unirse` para unirse por código, `POST /familias/{id}/invitaciones`, `POST /invitaciones/{token}/aceptar`, cancelar, consultar); tests `familias.spec.ts` y `familias-unirse.spec.ts`; web `FamiliaPage`/`InvitacionPage`. |
 | P1-08 | Consultar resumen familiar | ✅ Implementada | `apps/api/src/modules/familias` (`GET /familias/{id}/resumen`: saldo, ingresos, gastos, presupuestos y aportes del mes); tests `familias-resumen.spec.ts`; web `ResumenFamiliarPage` (`/familia/:id/resumen`). |
 | P1-09 | Consultar movimientos como integrante | ✅ Implementada | Reutiliza el motor de movimientos (`GET /movimientos?espacioId=<familia>` con roles y `MOVIMIENTO_VER_TODOS`); enlace «Movimientos de la familia» desde `FamiliaPage`. |
 | P2-01 | Registrar un gasto | ✅ Implementada | `apps/api/src/modules/movimientos` (`POST /movimientos`, tipo `GASTO`); tests `movimientos.spec.ts`; web `MovimientosPage`. |
@@ -41,7 +41,7 @@ Endpoints presentes hoy (controladores):
 - `perfil`: `GET`, `PATCH`, `POST contrasena`
 - `presupuestos`: `GET`, `POST`, `PATCH :id` · `categorias`: `GET`
 - `metas`: `GET`, `GET :id`, `GET reportes`, `POST`, `PATCH :id`, `POST :id/aportes`
-- `familias`: `POST`, `GET :id`, `GET :id/resumen`, `POST :id/invitaciones`, `POST :id/invitaciones/:invitacionId/cancelar` · `invitaciones`: `GET :token`, `POST :token/aceptar`
+- `familias`: `POST`, `POST unirse`, `GET :id`, `GET :id/resumen`, `POST :id/invitaciones`, `POST :id/invitaciones/:invitacionId/cancelar` · `invitaciones`: `GET :token`, `POST :token/aceptar`
 - `movimientos`: `GET`, `POST`, `PATCH :id`, `DELETE :id`
 - `cuentas`: `GET`
 - `reportes`: `GET categorias`, `POST exportar`
