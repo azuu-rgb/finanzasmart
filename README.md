@@ -2,7 +2,7 @@
 
 > Aplicación web de finanzas personales y familiares con recomendaciones de IA, construida como **laboratorio práctico de Progressive Delivery**: Blue-Green, Canary, Feature Flags, rollbacks automáticos, observabilidad y GitOps con herramientas reales de producción.
 
-![Estado](https://img.shields.io/badge/estado-Fase%200%20·%20Fundaciones-blue) ![Licencia](https://img.shields.io/badge/uso-académico-lightgrey)
+![Estado](https://img.shields.io/badge/estado-MVP%20funcional%20·%2017%2F17%20historias-success) ![Licencia](https://img.shields.io/badge/uso-académico-lightgrey)
 
 **Equipo:** Azucena Rodríguez Flores · Miguel Álvarez Mallen — ITLalaguna, Ingeniería en Sistemas Computacionales.
 
@@ -24,7 +24,7 @@ FinanzasSmart ayuda a personas y familias a registrar ingresos y gastos, control
 | 6 | Tratar la seguridad como parte del pipeline | Imágenes firmadas, políticas de admisión, secretos cifrados |
 | 7 | Aprender con ejercicios reproducibles | [Catálogo E1–E13](docs/architecture/02-entrega-progresiva.md#7-catálogo-de-ejercicios-del-laboratorio) |
 
-> **No es objetivo de esta fase** implementar funcionalidades de negocio. Primero la base; el producto llega en la Fase 6.
+> **Estado actual:** el MVP de producto ya está implementado (17/17 historias, ver [`docs/product/verificacion-historias.md`](docs/product/verificacion-historias.md)). El foco técnico sigue siendo el laboratorio de entrega progresiva (Fases 1–5); por ahora se despliega con un servicio Docker sencillo en Render.
 
 ## 3. Arquitectura general
 
@@ -155,13 +155,13 @@ Rollback en 4 niveles: automático (análisis) · operativo (`undo`) · GitOps (
 
 | Fase | Foco |
 |---|---|
-| **0 · Fundaciones** *(actual)* | Arquitectura, ADRs, repos, Git, documentación |
-| 1 | Walking skeleton: web+api mínimos, CI, kind, Argo CD, Gateway, PostgreSQL |
+| **0 · Fundaciones** *(hecha)* | Arquitectura, ADRs, repos, Git, documentación |
+| 1 *(siguiente)* | Walking skeleton: web+api mínimos, CI, kind, Argo CD, Gateway, PostgreSQL |
 | 2 | Observabilidad: OTel, Prometheus, Grafana, Loki, Tempo, SLOs |
 | 3 | Argo Rollouts: canary, blue-green, dark launch, expand/contract |
 | 4 | Feature flags, chaos knobs, rollback automático |
 | 5 | Supply chain y políticas |
-| 6 | Producto MVP + servicio `insights` |
+| 6 | Producto MVP + servicio `insights` *(hecha: 17/17 historias)* |
 | 7 | Service mesh, nube e IaC *(opcional)* |
 
 Roadmap completo con ejercicios por fase: [`docs/roadmap.md`](docs/roadmap.md).
