@@ -4,7 +4,7 @@ import { DatabaseService, ENV } from '../../../common/db/database.service';
 import { Mailer } from '../../../common/mail/mailer';
 import { Env } from '../../../config/env';
 import { AuthRepository } from '../../auth/infrastructure/auth.repository';
-import { generarCodigoFamilia } from '../../auth/domain/codigos';
+import { generarCodigoFamilia, normalizarCodigoFamilia } from '../../auth/domain/codigos';
 import { FAMILIA_CODIGO_DIAS } from '../../auth/domain/politicas';
 import { ErrorNegocio } from '../../auth/application/errores';
 import { CrearFamiliaDto, CrearInvitacionDto } from './dto';
@@ -20,6 +20,8 @@ const errorNoVigente = () => new ErrorNegocio(HttpStatus.CONFLICT, 'INVITACION_N
 const errorInvitacion = () => new ErrorNegocio(HttpStatus.NOT_FOUND, 'INVITACION_NO_ENCONTRADA', 'No encontramos la invitación');
 const errorExpirada = () => new ErrorNegocio(HttpStatus.GONE, 'INVITACION_EXPIRADA', 'La invitación expiró');
 const errorOtroCorreo = () => new ErrorNegocio(HttpStatus.FORBIDDEN, 'INVITACION_OTRO_CORREO', 'Esta invitación es para otro correo');
+const errorCodigoFamilia = () => new ErrorNegocio(HttpStatus.BAD_REQUEST, 'CODIGO_FAMILIA_INVALIDO', 'El código de familia no es válido o ya venció');
+const errorYaPertenece = () => new ErrorNegocio(HttpStatus.CONFLICT, 'YA_TIENE_FAMILIA', 'Ya perteneces a una familia');
 
 const sha256 = (token: string) => createHash('sha256').update(token).digest('hex');
 const generarToken = () => randomBytes(32).toString('base64url');
@@ -59,6 +61,23 @@ export class FamiliasService {
         db, usuarioId, dto.nombre, generarCodigoFamilia(), FAMILIA_CODIGO_DIAS,
       );
       return { id: familiaId, nombre: dto.nombre };
+    }, usuarioId);
+  }
+
+  async unirse(usuarioId: string, codigo: string) {
+    const codigoNormalizado = normalizarCodigoFamilia(codigo);
+    return this.db.tx(async (db) => {
+      const familia = await this.authRepo.familiaPorCodigo(codigoNormalizado, db, true);
+      if (!familia?.vigente) throw errorCodigoFamilia();
+
+      const actual = await this.repo.buscarFamilia(usuarioId, familia.id, db);
+      if (actual) return { familiaId: familia.id, familia: familia.nombre, rol: actual.miRol, yaEraMiembro: true };
+
+      if (await this.repo.familiaDelMiembro(usuarioId, db)) throw errorYaPertenece();
+
+      await this.repo.unirMiembro(db, familia.id, usuarioId, 'EDITOR');
+      await this.repo.incrementarUsosCodigo(db, familia.id);
+      return { familiaId: familia.id, familia: familia.nombre, rol: 'EDITOR' };
     }, usuarioId);
   }
 

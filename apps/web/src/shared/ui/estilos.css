@@ -160,6 +160,7 @@ a, .enlace { color: var(--oro-txt); font-weight: 600; text-decoration: none; bac
 .meta-detalle__accion .boton { min-height: 48px; }
 .familia__crear { margin: 0; }
 .familia__crear h2 { margin-top: 0; }
+.familia__unirse h2 { margin-top: 0; }
 .familia__codigo-accion { display: flex; margin-top: .65rem; }
 .familia__miembro { display: inline-flex; align-items: center; gap: .65rem; }
 .familia__rol { display: inline-flex; align-items: center; min-height: 28px; padding: .2rem .65rem; border-radius: 999px; font-size: .8rem; font-weight: 700; }

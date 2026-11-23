@@ -45,7 +45,7 @@ export default function ResumenFamiliarPage() {
       <EncabezadoOscuro titulo="Resumen familiar" regreso="/familia"
         detalle={resumen ? `${resumen.nombre} · ${formatearMes(resumen.mes)}` : 'Situación del hogar'} />
       <main id="contenido-principal" className="aplicacion-movil__contenido resumen-familiar">
-        {error ? <Alerta>{error}</Alerta> : null}
+        {error ? <Alerta descartable alCerrar={() => setError(null)}>{error}</Alerta> : null}
         {cargando ? <p className="cargando-lista" role="status">Cargando resumen…</p> : null}
         {!cargando && !error && resumen ? (
           <>
