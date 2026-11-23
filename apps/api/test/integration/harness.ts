@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, TestingModuleBuilder } from '@nestjs/testing';
 import { join } from 'path';
 import { Pool } from 'pg';
 import request from 'supertest';
@@ -26,12 +26,13 @@ export class MailerFalso extends Mailer {
 
 export interface Ctx { app: INestApplication; http: ReturnType<typeof request>; pool: Pool; mail: MailerFalso }
 
-export async function iniciar(): Promise<Ctx> {
+/** `ajustar` permite sustituir proveedores (p. ej. el generador de consejos con IA) en una suite. */
+export async function iniciar(ajustar: (m: TestingModuleBuilder) => TestingModuleBuilder = (m) => m): Promise<Ctx> {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool, join(__dirname, '..', '..', 'db', 'migrations'));
   const mail = new MailerFalso();
-  const mod = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Mailer).useValue(mail).compile();
+  const mod = await ajustar(Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Mailer).useValue(mail)).compile();
   const app = mod.createNestApplication();
   configurarApp(app);
   await app.init();
