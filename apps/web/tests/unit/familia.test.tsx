@@ -132,6 +132,15 @@ describe('FamiliaPage', () => {
     expect(await screen.findByText('Solo el administrador de la familia puede invitar integrantes')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Invitar' })).not.toBeInTheDocument();
   });
+
+  it('enlaza al resumen del hogar y a los movimientos de la familia', async () => {
+    renderFamilia([espacioFamiliar], familia);
+    await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    expect(screen.getByRole('link', { name: 'Resumen del hogar' }))
+      .toHaveAttribute('href', '/familia/familia-id/resumen');
+    expect(screen.getByRole('link', { name: 'Movimientos de la familia' }))
+      .toHaveAttribute('href', '/movimientos?espacioId=espacio-familia');
+  });
 });
 
 describe('InvitacionPage', () => {

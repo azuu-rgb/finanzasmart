@@ -14,6 +14,7 @@ const MetaDetallePage = lazy(() => import('../features/metas/MetaDetallePage'));
 const MetasReportesPage = lazy(() => import('../features/metas/MetasReportesPage'));
 const MetasAportesPage = lazy(() => import('../features/metas/MetasAportesPage'));
 const FamiliaPage = lazy(() => import('../features/familia/FamiliaPage'));
+const ResumenFamiliarPage = lazy(() => import('../features/familia/ResumenFamiliarPage'));
 const InvitacionPage = lazy(() => import('../features/familia/InvitacionPage'));
 const MovimientosPage = lazy(() => import('../features/movimientos/MovimientosPage'));
 const ReportesPage = lazy(() => import('../features/reportes/ReportesPage'));
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="/metas/aportes" element={<MetasAportesPage />} />
             <Route path="/metas/:id" element={<MetaDetallePage />} />
             <Route path="/familia" element={<FamiliaPage />} />
+            <Route path="/familia/:id/resumen" element={<ResumenFamiliarPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/inicio" replace />} />
         </Routes>

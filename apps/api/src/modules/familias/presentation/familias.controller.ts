@@ -19,6 +19,11 @@ export class FamiliasController {
     return this.familias.obtener(usuarioId, id);
   }
 
+  @Get(':id/resumen')
+  resumen(@UsuarioId() usuarioId: string, @Param('id') id: string) {
+    return this.familias.resumen(usuarioId, id);
+  }
+
   @Post(':id/invitaciones')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   invitar(@UsuarioId() usuarioId: string, @Param('id') id: string, @Body() dto: CrearInvitacionDto) {
