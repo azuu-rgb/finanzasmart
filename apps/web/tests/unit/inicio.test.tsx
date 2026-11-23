@@ -242,3 +242,39 @@ describe('InicioPage: gráfica de ingresos y gastos con datos reales', () => {
     expect(await screen.findByRole('img', { name: /Ingresos y gastos de 6 meses/ })).toBeInTheDocument();
   });
 });
+
+describe('InicioPage: Tus metas', () => {
+  const meta = (id: string, nombre: string, estado: string, porcentaje: number) => ({
+    id, nombre, descripcion: null, montoObjetivo: 1000, monedaCodigo: 'MXN', fechaLimite: '2099-12-31',
+    estado, aportado: porcentaje * 10, porcentaje, restante: 1000 - porcentaje * 10,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listarPresupuestos.mockResolvedValue([]);
+  });
+
+  it('muestra todas las metas (no solo 2), en curso primero y sin las canceladas', async () => {
+    mocks.listarMetas.mockResolvedValue([
+      meta('m1', 'Laptop', 'LOGRADA', 100),
+      meta('m2', 'Celular', 'ACTIVA', 0),
+      meta('m3', 'Viaje', 'CANCELADA', 20),
+      meta('m4', 'Bici', 'PAUSADA', 40),
+      meta('m5', 'Curso', 'ACTIVA', 10),
+    ]);
+    mostrarInicio();
+    const lista = await screen.findByRole('list', { name: '4 metas' });
+    const nombres = [...lista.querySelectorAll('.inicio__meta-nombre')].map((enlace) => enlace.textContent);
+    expect(nombres).toEqual(['Celular', 'Curso', 'Bici', 'Laptop']);
+    expect(screen.queryByText('Viaje')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bici' })).toHaveAttribute('href', '/metas/m4');
+    expect(lista).toHaveTextContent('Pausada');
+    expect(lista).toHaveTextContent('Lograda');
+  });
+
+  it('sin metas (o solo canceladas) invita a crear una', async () => {
+    mocks.listarMetas.mockResolvedValue([meta('m3', 'Viaje', 'CANCELADA', 20)]);
+    mostrarInicio();
+    expect(await screen.findByText('Aún no tienes metas. Crea una meta de ahorro para comenzar.')).toBeInTheDocument();
+  });
+});

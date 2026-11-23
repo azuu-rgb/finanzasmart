@@ -3,7 +3,7 @@ import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { Alerta, Boton } from '../../../shared/ui/ui';
 import {
-  Anillo, BarrasMensuales, BarraProgreso, EncabezadoOscuro, EtiquetaEstado,
+  Anillo, BarrasMensuales, BarraProgreso, EncabezadoOscuro, EtiquetaEstado, EtiquetaEstadoMeta,
   NavegacionInferior,
 } from '../../../shared/ui/graficos';
 import { listarPresupuestos, Presupuesto } from '../../presupuestos/api';
@@ -15,6 +15,9 @@ import { SelectorMes } from '../../../shared/ui/SelectorMes';
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(monto);
 }
+
+/** Orden de las metas en Inicio: primero las que siguen en curso; las canceladas no se muestran. */
+const ORDEN_META: Record<string, number> = { ACTIVA: 0, PAUSADA: 1, LOGRADA: 2 };
 
 function MenuPerfil({ salir }: { salir: () => Promise<void> }) {
   const [abierto, setAbierto] = useState(false);
@@ -132,6 +135,9 @@ export default function InicioPage() {
   const activos = useMemo(() => presupuestos.filter((p) => p.activo), [presupuestos]);
   const totalLimites = activos.reduce((suma, p) => suma + p.limite, 0);
   const totalGastado = activos.reduce((suma, p) => suma + p.gastado, 0);
+  const metasVisibles = useMemo(() => metas
+    .filter((meta) => meta.estado in ORDEN_META)
+    .sort((a, b) => ORDEN_META[a.estado] - ORDEN_META[b.estado]), [metas]);
   const presupuestoRestante = Math.max(0, totalLimites - totalGastado);
   // Avisa con el umbral que configuró cada presupuesto (no un 80 % fijo); el más consumido primero.
   const alertaPresupuesto = activos
@@ -215,13 +221,20 @@ export default function InicioPage() {
             ) : null}
             <section className="panel inicio__metas" aria-labelledby="tus-metas">
               <div className="inicio__titulo-seccion"><h2 id="tus-metas">Tus metas</h2><Link to="/metas">Ver todas</Link></div>
-              {metas.length === 0 ? <p className="muted">Aún no tienes metas. Crea una meta de ahorro para comenzar.</p> : (
-                <ul className="lista">
-                  {metas.slice(0, 2).map((meta) => (
+              {metasVisibles.length === 0 ? <p className="muted">Aún no tienes metas. Crea una meta de ahorro para comenzar.</p> : (
+                <ul className="lista inicio__metas-lista" aria-label={`${metasVisibles.length} ${metasVisibles.length === 1 ? 'meta' : 'metas'}`}>
+                  {metasVisibles.map((meta) => (
                     <li key={meta.id} className="inicio__meta">
-                      <Anillo porcentaje={meta.porcentaje} />
-                      <span><strong>{meta.nombre}</strong><small>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</small>
-                        <BarraProgreso porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`} /></span>
+                      <Anillo porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`} />
+                      <span>
+                        <span className="inicio__meta-titulo">
+                          <Link to={`/metas/${meta.id}`} className="inicio__meta-nombre">{meta.nombre}</Link>
+                          {meta.estado !== 'ACTIVA' ? <EtiquetaEstadoMeta estado={meta.estado} /> : null}
+                        </span>
+                        <small>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</small>
+                        <BarraProgreso porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`}
+                          estado={meta.porcentaje >= 100 ? 'exito' : 'normal'} />
+                      </span>
                     </li>
                   ))}
                 </ul>

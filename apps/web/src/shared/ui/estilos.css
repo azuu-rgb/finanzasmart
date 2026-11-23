@@ -626,3 +626,11 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .familia__gastos .familia__gastos-total { border-bottom: 0; }
 .familia__gastos-total dt .fecha { color: inherit; font-size: inherit; }
 .familia__reintentar { display: flex; margin-top: .5rem; }
+
+/* Inicio: "Tus metas" muestra todas; en escritorio ocupa la altura de la gráfica y se desplaza por dentro */
+.inicio__meta-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+.inicio__meta-nombre { color: var(--tinta); font-weight: 700; overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  .inicio__metas { display: flex; flex-direction: column; min-height: 0; contain: size; }
+  .inicio__metas-lista { flex: 1 1 auto; min-height: 0; margin: 0 -.25rem; padding: 0 .25rem; overflow-y: auto; overscroll-behavior: contain; }
+}
