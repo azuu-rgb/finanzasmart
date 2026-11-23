@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: () => ({ salir: vi.fn() }) }));
 import {
-  Anillo, BarraApilada, BarraProgreso, BarrasMensuales, Dona, EtiquetaEstado,
+  Anillo, BarraApilada, BarraProgreso, BarrasMensuales, Dona, EtiquetaEstado, etiquetaMonto, maximoRedondo,
   LineaAcumulada, NavegacionInferior, estadoPresupuesto,
 } from '../../src/shared/ui/graficos';
 
@@ -91,5 +91,29 @@ describe('fechas del eje de LineaAcumulada', () => {
   it('no repite la etiqueta cuando todos los aportes son del mismo mes', () => {
     render(<LineaAcumulada aportes={[{ fecha: '2026-11-01', acumulado: 20 }, { fecha: '2026-11-16', acumulado: 80 }]} objetivo={100} />);
     expect(screen.getAllByText('Noviembre 2026')).toHaveLength(1);
+  });
+});
+
+describe('BarrasMensuales · eje dentro del recuadro', () => {
+  it('redondea el máximo y abrevia las etiquetas del eje', () => {
+    expect([maximoRedondo(10000), maximoRedondo(2900), maximoRedondo(13000), maximoRedondo(1), maximoRedondo(0)])
+      .toEqual([10000, 5000, 20000, 1, 1]);
+    expect(etiquetaMonto(10000)).toBe('10 mil');
+    expect(etiquetaMonto(1500000)).toBe('1.5 M');
+    expect(etiquetaMonto(0)).toBe('0');
+  });
+
+  it('dibuja las etiquetas del eje y las barras dentro del área visible', () => {
+    const { container } = render(<BarrasMensuales meses={['Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov'].map((mes, i) => ({
+      mes, ingresos: i === 5 ? 10000 : 0, gastos: i === 5 ? 2900 : 0,
+    }))} />);
+    const etiquetas = [...container.querySelectorAll('text[text-anchor="end"]')].map((t) => t.textContent);
+    expect(etiquetas).toEqual(['0', '5 mil', '10 mil']);
+    for (const texto of container.querySelectorAll('text[text-anchor="end"]')) expect(Number(texto.getAttribute('x'))).toBeGreaterThanOrEqual(50);
+    for (const barra of container.querySelectorAll('rect')) {
+      const x = Number(barra.getAttribute('x'));
+      expect(x).toBeGreaterThanOrEqual(58);
+      expect(x + Number(barra.getAttribute('width'))).toBeLessThanOrEqual(334);
+    }
   });
 });

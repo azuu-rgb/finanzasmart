@@ -3,7 +3,7 @@ import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { Alerta, Boton } from '../../../shared/ui/ui';
 import {
-  Anillo, BarrasMensuales, BarraProgreso, EncabezadoOscuro, EtiquetaEstado,
+  Anillo, BarrasMensuales, BarraProgreso, EncabezadoOscuro, EtiquetaEstado, EtiquetaEstadoMeta,
   NavegacionInferior,
 } from '../../../shared/ui/graficos';
 import { listarPresupuestos, Presupuesto } from '../../presupuestos/api';
@@ -15,6 +15,9 @@ import { SelectorMes } from '../../../shared/ui/SelectorMes';
 function dinero(monto: number, moneda: string) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(monto);
 }
+
+/** Orden de las metas en Inicio: primero las que siguen en curso; las canceladas no se muestran. */
+const ORDEN_META: Record<string, number> = { ACTIVA: 0, PAUSADA: 1, LOGRADA: 2 };
 
 function MenuPerfil({ salir }: { salir: () => Promise<void> }) {
   const [abierto, setAbierto] = useState(false);
@@ -132,9 +135,13 @@ export default function InicioPage() {
   const activos = useMemo(() => presupuestos.filter((p) => p.activo), [presupuestos]);
   const totalLimites = activos.reduce((suma, p) => suma + p.limite, 0);
   const totalGastado = activos.reduce((suma, p) => suma + p.gastado, 0);
-  const disponible = Math.max(0, totalLimites - totalGastado);
+  const metasVisibles = useMemo(() => metas
+    .filter((meta) => meta.estado in ORDEN_META)
+    .sort((a, b) => ORDEN_META[a.estado] - ORDEN_META[b.estado]), [metas]);
+  const presupuestoRestante = Math.max(0, totalLimites - totalGastado);
+  // Avisa con el umbral que configuró cada presupuesto (no un 80 % fijo); el más consumido primero.
   const alertaPresupuesto = activos
-    .filter((p) => p.porcentajeConsumo >= 80)
+    .filter((p) => p.porcentajeConsumo >= p.umbralAlertaPct)
     .sort((a, b) => b.porcentajeConsumo - a.porcentajeConsumo)[0];
   if (!contexto) return null;
   return (
@@ -150,8 +157,16 @@ export default function InicioPage() {
         )}
       >
         <p className="inicio__disponible-etiqueta">DISPONIBLE ESTE MES</p>
-        <strong className="inicio__disponible">{dinero(disponible, moneda)}</strong>
-        <small>Calculado con tus límites y consumo de presupuestos</small>
+        {cargandoSerie ? <strong className="inicio__disponible" role="status">Calculando…</strong>
+          : errorSerie || !mesElegido ? <strong className="inicio__disponible">—</strong>
+          : <strong className="inicio__disponible">{balance < 0 ? '−' : ''}{dinero(Math.abs(balance), moneda)}</strong>}
+        <small>
+          {balance < 0 && !cargandoSerie ? 'Gastaste más de lo que ingresaste en ' : 'Ingresos menos gastos de '}
+          <span className="fecha">{formatearMes(periodo)}</span>
+        </small>
+        {activos.length > 0 ? (
+          <small className="inicio__disponible-presupuesto">Te quedan {dinero(presupuestoRestante, moneda)} de tus presupuestos del mes</small>
+        ) : null}
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido inicio__contenido">
         {estado.bienvenida ? <Alerta tipo="exito">Tu cuenta quedó verificada. A partir de ahora entras solo con tu correo y contraseña.</Alerta> : null}
@@ -198,20 +213,28 @@ export default function InicioPage() {
                 <h2 id="alerta-presupuesto">Atención a tu presupuesto</h2>
                 <p><strong>{alertaPresupuesto.categoriaNombre}</strong> va al {alertaPresupuesto.porcentajeConsumo}% de su límite</p>
                 <BarraProgreso porcentaje={alertaPresupuesto.porcentajeConsumo} etiqueta={`Consumo de ${alertaPresupuesto.categoriaNombre}`}
+                  marca={alertaPresupuesto.umbralAlertaPct}
                   estado={alertaPresupuesto.porcentajeConsumo > 100 ? 'error' : 'advertencia'} />
                 <p className="muted">Disponible: {dinero(Math.max(0, alertaPresupuesto.limite - alertaPresupuesto.gastado), moneda)}</p>
-                <EtiquetaEstado porcentaje={alertaPresupuesto.porcentajeConsumo} />
+                <EtiquetaEstado porcentaje={alertaPresupuesto.porcentajeConsumo} umbral={alertaPresupuesto.umbralAlertaPct} />
               </section>
             ) : null}
             <section className="panel inicio__metas" aria-labelledby="tus-metas">
               <div className="inicio__titulo-seccion"><h2 id="tus-metas">Tus metas</h2><Link to="/metas">Ver todas</Link></div>
-              {metas.length === 0 ? <p className="muted">Aún no tienes metas. Crea una meta de ahorro para comenzar.</p> : (
-                <ul className="lista">
-                  {metas.slice(0, 2).map((meta) => (
+              {metasVisibles.length === 0 ? <p className="muted">Aún no tienes metas. Crea una meta de ahorro para comenzar.</p> : (
+                <ul className="lista inicio__metas-lista" aria-label={`${metasVisibles.length} ${metasVisibles.length === 1 ? 'meta' : 'metas'}`}>
+                  {metasVisibles.map((meta) => (
                     <li key={meta.id} className="inicio__meta">
-                      <Anillo porcentaje={meta.porcentaje} />
-                      <span><strong>{meta.nombre}</strong><small>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</small>
-                        <BarraProgreso porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`} /></span>
+                      <Anillo porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`} />
+                      <span>
+                        <span className="inicio__meta-titulo">
+                          <Link to={`/metas/${meta.id}`} className="inicio__meta-nombre">{meta.nombre}</Link>
+                          {meta.estado !== 'ACTIVA' ? <EtiquetaEstadoMeta estado={meta.estado} /> : null}
+                        </span>
+                        <small>{dinero(meta.aportado, moneda)} de {dinero(meta.montoObjetivo, moneda)}</small>
+                        <BarraProgreso porcentaje={meta.porcentaje} etiqueta={`Progreso de ${meta.nombre}`}
+                          estado={meta.porcentaje >= 100 ? 'exito' : 'normal'} />
+                      </span>
                     </li>
                   ))}
                 </ul>
