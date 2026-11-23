@@ -14,6 +14,7 @@ import { CuentasModule } from './modules/cuentas/cuentas.module';
 import { ReportesModule } from './modules/reportes/reportes.module';
 import { AnalisisModule } from './modules/analisis/analisis.module';
 import { NotificacionesModule } from './modules/notificaciones/notificaciones.module';
+import { ConsejosModule } from './modules/consejos/consejos.module';
 import { HealthController } from './platform/health/health.controller';
 
 const throttle = loadEnv().throttle;
@@ -22,7 +23,7 @@ const throttle = loadEnv().throttle;
   imports: [
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     DatabaseModule, MailModule, AuthModule, PerfilModule, PresupuestosModule, MetasModule, FamiliasModule,
-    MovimientosModule, CuentasModule, ReportesModule, AnalisisModule, NotificacionesModule,
+    MovimientosModule, CuentasModule, ReportesModule, AnalisisModule, NotificacionesModule, ConsejosModule,
   ],
   controllers: [HealthController],
   // Límite de peticiones por IP; los @Throttle de cada ruta endurecen registro, verificación y login.

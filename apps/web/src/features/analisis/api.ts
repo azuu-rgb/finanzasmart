@@ -60,3 +60,24 @@ export const obtenerRecomendaciones = (espacioId: string) =>
 
 export const descartarRecomendacion = (id: string) =>
   api<{ id: string; descartada: boolean }>(`/analisis/recomendaciones/${id}/descartar`, { method: 'PATCH' });
+
+export interface Consejo {
+  titulo: string;
+  mensaje: string;
+  categoria: string | null;
+  ahorroMensualEstimado: number | null;
+}
+
+export type Consejos =
+  | { disponible: false; mensaje: string }
+  | {
+    disponible: true;
+    origen: 'IA' | 'REGLAS';
+    modelo: string | null;
+    generadoEn: string;
+    consejos: Consejo[];
+    aviso?: string;
+  };
+
+export const obtenerConsejos = (espacioId: string) =>
+  api<Consejos>(`/consejos?${new URLSearchParams({ espacioId })}`);

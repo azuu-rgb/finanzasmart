@@ -35,3 +35,6 @@ services:
         sync: false
       - key: WEB_BASE_URL
         sync: false
+      # Opcional: consejos de ahorro con IA. Sin clave se usan consejos por reglas.
+      - key: GEMINI_API_KEY
+        sync: false

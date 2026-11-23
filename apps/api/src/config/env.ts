@@ -15,6 +15,9 @@ export interface Env {
   brevoApiKey?: string;
   mailFromEmail: string;
   mailFromName: string;
+  /** Clave de la API de Gemini (Google AI Studio). Sin ella, los consejos se generan por reglas. */
+  geminiApiKey?: string;
+  geminiModel: string;
 }
 
 /** Lee y valida la configuración desde variables de entorno (12-factor). */
@@ -63,5 +66,7 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
     brevoApiKey,
     mailFromEmail: src.MAIL_FROM_EMAIL || 'no-responder@finanzasmart.local',
     mailFromName: src.MAIL_FROM_NAME || 'FinanzasSmart',
+    geminiApiKey: src.GEMINI_API_KEY || undefined,
+    geminiModel: src.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   };
 }

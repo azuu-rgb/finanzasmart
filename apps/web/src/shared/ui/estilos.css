@@ -613,6 +613,20 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .analisis__severidad--critica { background: #fdecea; color: var(--error); }
 .analisis__recomendacion-acciones { display: flex; justify-content: flex-end; }
 .analisis__recomendacion-acciones .boton { min-height: 40px; }
+.analisis__consejos-cabecera { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.analisis__consejos-cabecera h2 { margin: 0; }
+.analisis__origen { display: inline-flex; align-items: center; padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.analisis__origen--ia { background: #fbf6ec; color: var(--oro-txt); }
+.analisis__origen--reglas { background: var(--suave); color: var(--tinta); }
+.analisis__consejos { display: grid; gap: .8rem; margin: .75rem 0 0; }
+.analisis__consejo { display: grid !important; gap: .35rem; padding: .9rem !important; border: 1px solid var(--linea-suave); border-left: 4px solid var(--oro); border-radius: 12px; }
+.analisis__consejo p { margin: 0; color: var(--texto-2); }
+.analisis__consejo-detalle { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .85rem; }
+.analisis__consejo-detalle b { color: var(--exito); }
+.analisis__consejos-aviso { margin: .75rem 0 0; padding: .6rem .75rem; border-radius: 10px; background: var(--suave); color: var(--tinta); font-size: .9rem; }
+.analisis__consejos-nota { margin: .75rem 0 0; color: var(--muted); font-size: .8rem; }
+.analisis__consejos-error { display: grid; gap: .5rem; justify-items: start; margin-top: .75rem; }
+.analisis__consejos-error p { margin: 0; color: var(--error); }
 
 /* ---------- Notificaciones ---------- */
 .campana { position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: #314649; }

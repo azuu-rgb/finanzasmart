@@ -51,8 +51,11 @@ El servicio usa `POST https://api.brevo.com/v3/smtp/email`, con un timeout HTTP.
 | `MAIL_FROM_EMAIL` | Remitente verificado en Brevo |
 | `MAIL_FROM_NAME` | Nombre mostrado como remitente |
 | `WEB_BASE_URL` | URL pública HTTPS del servicio Render, por ejemplo `https://finanzasmart.onrender.com` |
+| `GEMINI_API_KEY` | Opcional. Clave de Google AI Studio para los consejos de ahorro con IA; sin ella se muestran consejos por reglas. El modelo se cambia con `GEMINI_MODEL` |
 
 No escribas los secretos en `render.yaml` ni en archivos versionados. Render provee `PORT`; el servicio escucha en ese puerto. `COOKIE_SECURE`, `COOKIE_PATH`, `TRUST_PROXY`, `SERVE_WEB` y `MAIL_DRIVER` ya están definidos en el Blueprint.
+
+**Consejos con IA (Gemini, nivel gratuito):** solo se envían totales por mes, categoría, presupuesto y meta (sin nombres de personas, correos ni descripciones). En el nivel gratuito Google puede usar lo enviado para mejorar sus productos. Los consejos se guardan una vez por espacio y por día en `consejo_ia`; si Gemini falla o se agota la cuota, la API responde con consejos por reglas y no reintenta ese espacio durante 10 minutos.
 
 Render construye el frontend y la API en etapas de build. La imagen final contiene únicamente la API compilada, las migraciones SQL, las dependencias de producción y `apps/web/dist`. El proceso corre como UID 1000 y usa `node --max-old-space-size=384`.
 

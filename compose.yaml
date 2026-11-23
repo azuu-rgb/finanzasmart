@@ -48,6 +48,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Consejos de ahorro con IA (opcional): define GEMINI_API_KEY en .env; sin ella se usan reglas.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       APP_VERSION: ${APP_VERSION:-local}
     ports:
       - "127.0.0.1:3000:3000"
