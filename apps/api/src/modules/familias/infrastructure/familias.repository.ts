@@ -28,6 +28,12 @@ export interface PresupuestoResumenRow {
   porcentaje_consumo: string | number;
 }
 
+export interface IntegranteGastoRow {
+  usuario_id: string;
+  nombre: string;
+  total: string | number;
+}
+
 @Injectable()
 export class FamiliasRepository {
   constructor(private readonly db: DatabaseService) {}
@@ -225,8 +231,9 @@ export class FamiliasRepository {
     gastos: number;
     aportes: number;
     presupuestos: PresupuestoResumenRow[];
+    porIntegrante: IntegranteGastoRow[];
   }> {
-    const [saldoR, flujoR, presupuestosR, aportesR] = await Promise.all([
+    const [saldoR, flujoR, presupuestosR, aportesR, porIntegranteR] = await Promise.all([
       this.db.pool.query(
         `SELECT COALESCE(SUM(saldo_actual), 0) AS saldo FROM v_saldo_cuenta WHERE espacio_id = $1`,
         [espacioId],
@@ -260,6 +267,19 @@ export class FamiliasRepository {
             AND a.fecha_aporte < ($2::date + INTERVAL '1 month')`,
         [espacioId, periodoInicio],
       ),
+      this.db.pool.query(
+        `SELECT m.registrado_por AS usuario_id,
+                COALESCE(NULLIF(concat_ws(' ', p.nombres, p.apellidos), ''), 'Integrante') AS nombre,
+                COALESCE(SUM(m.monto), 0) AS total
+           FROM movimiento m
+           LEFT JOIN perfil_usuario p ON p.usuario_id = m.registrado_por
+          WHERE m.espacio_id = $1 AND m.eliminado_en IS NULL AND m.tipo = 'GASTO'
+            AND m.fecha_operacion >= $2::date
+            AND m.fecha_operacion < ($2::date + INTERVAL '1 month')
+          GROUP BY m.registrado_por, p.nombres, p.apellidos
+          ORDER BY total DESC, nombre`,
+        [espacioId, periodoInicio],
+      ),
     ]);
     return {
       saldo: Number(saldoR.rows[0].saldo),
@@ -267,6 +287,7 @@ export class FamiliasRepository {
       gastos: Number(flujoR.rows[0].gastos),
       aportes: Number(aportesR.rows[0].aportes),
       presupuestos: presupuestosR.rows,
+      porIntegrante: porIntegranteR.rows,
     };
   }
 }

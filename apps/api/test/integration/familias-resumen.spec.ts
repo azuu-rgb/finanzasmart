@@ -104,6 +104,8 @@ describe('P1-08 · Resumen familiar', () => {
         porcentajeConsumo: 50,
       },
     ]);
+    expect(r.body.porIntegrante).toHaveLength(1);
+    expect(r.body.porIntegrante[0]).toMatchObject({ usuarioId, total: 800 });
   });
 
   it('devuelve un resumen vacío para una familia sin movimientos', async () => {
@@ -118,6 +120,7 @@ describe('P1-08 · Resumen familiar', () => {
       gastos: 0,
       aportes: 0,
       presupuestos: [],
+      porIntegrante: [],
     });
   });
 
