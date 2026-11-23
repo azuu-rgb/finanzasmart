@@ -235,3 +235,19 @@ describe('PresupuestosPage · fechas y botón de añadir', () => {
     expect(boton.closest('.barra-herramientas')).toContainElement(screen.getByLabelText('Mes'));
   });
 });
+
+describe('PresupuestosPage · umbral de cada presupuesto', () => {
+  it('la etiqueta y la marca de la barra usan el umbral configurado, no un 80 % fijo', async () => {
+    montar([espacioPersonal], [presupuesto(85, 90)]);
+    const fila = (await screen.findByText('Alimentación')).closest('li') as HTMLElement;
+    expect(fila).toHaveTextContent('En orden');
+    expect(fila).not.toHaveTextContent('Cerca del límite');
+    expect(fila.querySelector('.grafico-barra__marca')).toHaveStyle({ left: '90%' });
+  });
+
+  it('al llegar al umbral marca "Cerca del límite"', async () => {
+    montar([espacioPersonal], [presupuesto(70, 70)]);
+    const fila = (await screen.findByText('Alimentación')).closest('li') as HTMLElement;
+    expect(fila).toHaveTextContent('Cerca del límite');
+  });
+});

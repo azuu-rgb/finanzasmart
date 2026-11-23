@@ -199,6 +199,40 @@ describe('InicioPage: gráfica de ingresos y gastos con datos reales', () => {
     await screen.findByRole('heading', { name: 'Tus metas' });
   });
 
+  it('"Disponible este mes" es ingresos menos gastos del mes elegido y muestra lo que queda de presupuesto', async () => {
+    mocks.listarPresupuestos.mockResolvedValue([
+      { id: 'p1', categoriaId: 'c1', categoriaNombre: 'Ropa', periodo: '2026-11', limite: 1000, umbralAlertaPct: 90, gastado: 400, porcentajeConsumo: 40, activo: true },
+    ]);
+    mostrarInicio();
+    await screen.findByRole('img', { name: /Ingresos y gastos de 6 meses/ });
+    const encabezado = screen.getByRole('banner');
+    expect(encabezado).toHaveTextContent('DISPONIBLE ESTE MES$8,000.00Ingresos menos gastos de Noviembre 2026');
+    expect(encabezado).toHaveTextContent('Te quedan $600.00 de tus presupuestos del mes');
+    await screen.findByRole('heading', { name: 'Tus metas' });
+  });
+
+  it('si el mes cierra en negativo lo dice con texto y signo', async () => {
+    mostrarInicio();
+    await screen.findByRole('img', { name: /Ingresos y gastos de 6 meses/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior: Octubre 2026' }));
+    await screen.findByLabelText('Resumen de Octubre 2026');
+    expect(screen.getByRole('banner')).toHaveTextContent('−$1,000.00Gastaste más de lo que ingresaste en Octubre 2026');
+    await screen.findByRole('heading', { name: 'Tus metas' });
+  });
+
+  it('el aviso de presupuesto usa el umbral configurado en cada presupuesto', async () => {
+    mocks.listarPresupuestos.mockResolvedValue([
+      { id: 'p1', categoriaId: 'c1', categoriaNombre: 'Ropa', periodo: '2026-11', limite: 1000, umbralAlertaPct: 90, gastado: 850, porcentajeConsumo: 85, activo: true },
+      { id: 'p2', categoriaId: 'c2', categoriaNombre: 'Comida', periodo: '2026-11', limite: 1000, umbralAlertaPct: 70, gastado: 750, porcentajeConsumo: 75, activo: true },
+    ]);
+    mostrarInicio();
+    const aviso = await screen.findByRole('region', { name: 'Atención a tu presupuesto' });
+    expect(aviso).toHaveTextContent('Comida va al 75% de su límite');
+    expect(aviso).toHaveTextContent('Cerca del límite');
+    expect(aviso).not.toHaveTextContent('Ropa');
+    await screen.findByRole('heading', { name: 'Tus metas' });
+  });
+
   it('si fallan los reportes avisa solo en la gráfica y permite reintentar', async () => {
     mocks.obtenerReporteCategorias.mockRejectedValueOnce(new Error('Sin conexión'));
     mostrarInicio();

@@ -211,14 +211,15 @@ export function BarraApilada({ segmentos }: { segmentos: SegmentoApilado[] }) {
 
 export type EstadoPresupuesto = 'orden' | 'cerca' | 'excedido';
 
-export function estadoPresupuesto(porcentaje: number): EstadoPresupuesto {
+/** Excedido solo al pasar del límite; "cerca" desde el umbral de alerta del presupuesto (80 % si no se indica). */
+export function estadoPresupuesto(porcentaje: number, umbral = 80): EstadoPresupuesto {
   if (porcentaje > 100) return 'excedido';
-  if (porcentaje >= 80) return 'cerca';
+  if (porcentaje >= umbral) return 'cerca';
   return 'orden';
 }
 
-export function EtiquetaEstado({ porcentaje }: { porcentaje: number }) {
-  const estado = estadoPresupuesto(porcentaje);
+export function EtiquetaEstado({ porcentaje, umbral }: { porcentaje: number; umbral?: number }) {
+  const estado = estadoPresupuesto(porcentaje, umbral);
   const texto = {
     orden: 'En orden',
     cerca: 'Cerca del límite',

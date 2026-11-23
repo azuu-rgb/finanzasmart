@@ -9,7 +9,8 @@ import { DialogoConfirmacion } from '../../shared/ui/DialogoConfirmacion';
 import { Selector } from '../../shared/ui/Selector';
 import { BotonAnadir } from '../../shared/ui/BotonAnadir';
 import { Fecha } from '../../shared/ui/Fecha';
-import { BarraApilada, EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
+import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
+import { GastosPorIntegrante } from './GastosPorIntegrante';
 import { useAuth } from '../auth/AuthContext';
 import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia } from './api';
 import { crearFamiliaSchema, CrearFamiliaFormulario, invitarSchema, InvitarFormulario } from './validacion';
@@ -212,7 +213,8 @@ export default function FamiliaPage() {
           <>
             <section className="panel" aria-labelledby="gastos-integrante">
               <h2 id="gastos-integrante">Gastos por integrante</h2>
-              <BarraApilada segmentos={[]} />
+              {espacioFamilia ? <GastosPorIntegrante espacioId={espacioFamilia.id} rol={espacioFamilia.rol} moneda={espacioFamilia.moneda} />
+                : <p className="grafico-vacio">Aún no hay gastos por integrante para graficar</p>}
             </section>
             <section className="panel familia__integrantes">
               <h2>Integrantes</h2>

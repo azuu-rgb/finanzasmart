@@ -132,9 +132,10 @@ export default function InicioPage() {
   const activos = useMemo(() => presupuestos.filter((p) => p.activo), [presupuestos]);
   const totalLimites = activos.reduce((suma, p) => suma + p.limite, 0);
   const totalGastado = activos.reduce((suma, p) => suma + p.gastado, 0);
-  const disponible = Math.max(0, totalLimites - totalGastado);
+  const presupuestoRestante = Math.max(0, totalLimites - totalGastado);
+  // Avisa con el umbral que configuró cada presupuesto (no un 80 % fijo); el más consumido primero.
   const alertaPresupuesto = activos
-    .filter((p) => p.porcentajeConsumo >= 80)
+    .filter((p) => p.porcentajeConsumo >= p.umbralAlertaPct)
     .sort((a, b) => b.porcentajeConsumo - a.porcentajeConsumo)[0];
   if (!contexto) return null;
   return (
@@ -150,8 +151,16 @@ export default function InicioPage() {
         )}
       >
         <p className="inicio__disponible-etiqueta">DISPONIBLE ESTE MES</p>
-        <strong className="inicio__disponible">{dinero(disponible, moneda)}</strong>
-        <small>Calculado con tus límites y consumo de presupuestos</small>
+        {cargandoSerie ? <strong className="inicio__disponible" role="status">Calculando…</strong>
+          : errorSerie || !mesElegido ? <strong className="inicio__disponible">—</strong>
+          : <strong className="inicio__disponible">{balance < 0 ? '−' : ''}{dinero(Math.abs(balance), moneda)}</strong>}
+        <small>
+          {balance < 0 && !cargandoSerie ? 'Gastaste más de lo que ingresaste en ' : 'Ingresos menos gastos de '}
+          <span className="fecha">{formatearMes(periodo)}</span>
+        </small>
+        {activos.length > 0 ? (
+          <small className="inicio__disponible-presupuesto">Te quedan {dinero(presupuestoRestante, moneda)} de tus presupuestos del mes</small>
+        ) : null}
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido inicio__contenido">
         {estado.bienvenida ? <Alerta tipo="exito">Tu cuenta quedó verificada. A partir de ahora entras solo con tu correo y contraseña.</Alerta> : null}
@@ -198,9 +207,10 @@ export default function InicioPage() {
                 <h2 id="alerta-presupuesto">Atención a tu presupuesto</h2>
                 <p><strong>{alertaPresupuesto.categoriaNombre}</strong> va al {alertaPresupuesto.porcentajeConsumo}% de su límite</p>
                 <BarraProgreso porcentaje={alertaPresupuesto.porcentajeConsumo} etiqueta={`Consumo de ${alertaPresupuesto.categoriaNombre}`}
+                  marca={alertaPresupuesto.umbralAlertaPct}
                   estado={alertaPresupuesto.porcentajeConsumo > 100 ? 'error' : 'advertencia'} />
                 <p className="muted">Disponible: {dinero(Math.max(0, alertaPresupuesto.limite - alertaPresupuesto.gastado), moneda)}</p>
-                <EtiquetaEstado porcentaje={alertaPresupuesto.porcentajeConsumo} />
+                <EtiquetaEstado porcentaje={alertaPresupuesto.porcentajeConsumo} umbral={alertaPresupuesto.umbralAlertaPct} />
               </section>
             ) : null}
             <section className="panel inicio__metas" aria-labelledby="tus-metas">
