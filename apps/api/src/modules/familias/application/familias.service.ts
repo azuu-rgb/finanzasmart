@@ -186,11 +186,6 @@ export class FamiliasService {
         gastado: Number(presupuesto.gastado),
         porcentajeConsumo: Number(presupuesto.porcentaje_consumo),
       })),
-      porIntegrante: datos.porIntegrante.map((integrante) => ({
-        usuarioId: integrante.usuario_id,
-        nombre: integrante.nombre,
-        total: Number(integrante.total),
-      })),
     };
   }
 

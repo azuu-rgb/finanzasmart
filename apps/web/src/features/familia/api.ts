@@ -75,7 +75,6 @@ export interface ResumenFamiliar {
   gastos: number;
   aportes: number;
   presupuestos: PresupuestoResumen[];
-  porIntegrante: { usuarioId: string; nombre: string; total: number }[];
 }
 
 export const obtenerResumenFamiliar = (id: string) => api<ResumenFamiliar>(`/familias/${id}/resumen`);

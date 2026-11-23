@@ -11,6 +11,7 @@ import { BotonAnadir } from '../../shared/ui/BotonAnadir';
 import { Fecha } from '../../shared/ui/Fecha';
 import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { GraficasFamilia } from './GraficasFamilia';
+import { GastosPorIntegrante } from './GastosPorIntegrante';
 import { useAuth } from '../auth/AuthContext';
 import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia, unirseFamilia } from './api';
 import { crearFamiliaSchema, CrearFamiliaFormulario, invitarSchema, InvitarFormulario, unirseSchema, UnirseFormulario } from './validacion';
@@ -261,7 +262,12 @@ export default function FamiliaPage() {
                 {espacioFamilia ? <li><Link to={`/movimientos?espacioId=${espacioFamilia.id}`}>Movimientos de la familia</Link></li> : null}
               </ul>
             </section>
-            {espacioFamilia ? <GraficasFamilia familiaId={familia.id} espacioId={espacioFamilia.id} /> : null}
+            <section className="panel" aria-labelledby="gastos-integrante">
+              <h2 id="gastos-integrante">Gastos por integrante</h2>
+              {espacioFamilia ? <GastosPorIntegrante espacioId={espacioFamilia.id} rol={espacioFamilia.rol} moneda={espacioFamilia.moneda} />
+                : <p className="grafico-vacio">Aún no hay gastos por integrante para graficar</p>}
+            </section>
+            {espacioFamilia ? <GraficasFamilia espacioId={espacioFamilia.id} /> : null}
             <section className="panel familia__integrantes">
               <h2>Integrantes</h2>
               <ul className="lista familia__miembros">

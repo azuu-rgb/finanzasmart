@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   obtenerReporteCategorias: vi.fn(),
   refrescarContexto: vi.fn(),
   useAuth: vi.fn(),
+  listarMovimientos: vi.fn(),
 }));
 
 vi.mock('../../src/features/familia/api', () => ({
@@ -38,6 +39,7 @@ vi.mock('../../src/features/reportes/api', () => ({
   obtenerReporteCategorias: mocks.obtenerReporteCategorias,
 }));
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
+vi.mock('../../src/features/movimientos/api', () => ({ listarMovimientos: mocks.listarMovimientos }));
 
 import FamiliaPage from '../../src/features/familia/FamiliaPage';
 import InvitacionPage from '../../src/features/familia/InvitacionPage';
@@ -93,15 +95,12 @@ beforeEach(() => {
   mocks.verInvitacion.mockResolvedValue(invitacion);
   mocks.aceptarInvitacion.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
   mocks.unirseFamilia.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
-  mocks.obtenerResumenFamiliar.mockResolvedValue({
-    mes: '2026-11', monedaCodigo: 'MXN', nombre: 'Familia Rodríguez',
-    saldo: 0, ingresos: 0, gastos: 0, aportes: 0, presupuestos: [], porIntegrante: [],
-  });
   mocks.obtenerResumenMensual.mockResolvedValue([]);
   mocks.obtenerReporteCategorias.mockResolvedValue({
     desde: '2026-11-01', hasta: '2026-11-30', tipo: 'GASTO', total: 0, categorias: [],
   });
   mocks.refrescarContexto.mockResolvedValue(undefined);
+  mocks.listarMovimientos.mockResolvedValue({ items: [], total: 0, pagina: 1, limite: 100 });
 });
 
 describe('FamiliaPage', () => {
@@ -167,11 +166,6 @@ describe('FamiliaPage', () => {
     mocks.obtenerResumenMensual.mockResolvedValue([
       { mes: '2026-11', etiqueta: 'Nov', ingresos: 2000, gastos: 800 },
     ]);
-    mocks.obtenerResumenFamiliar.mockResolvedValue({
-      mes: '2026-11', monedaCodigo: 'MXN', nombre: 'Familia Rodríguez',
-      saldo: 1200, ingresos: 2000, gastos: 800, aportes: 0, presupuestos: [],
-      porIntegrante: [{ usuarioId: 'admin', nombre: 'Ana Pérez', total: 800 }],
-    });
     mocks.obtenerReporteCategorias.mockResolvedValue({
       desde: '2026-11-01', hasta: '2026-11-30', tipo: 'GASTO', total: 500,
       categorias: [{ categoriaId: 'cat-alimentos', categoriaNombre: 'Alimentación', total: 500, porcentaje: 100 }],
@@ -182,7 +176,6 @@ describe('FamiliaPage', () => {
     expect(screen.getByRole('heading', { name: 'Gastos por integrante' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Gastos por categoría' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ingresos por categoría' })).toBeInTheDocument();
-    expect(screen.getByText('Ana Pérez')).toBeInTheDocument();
   });
 
   it('se une a una familia con un código y refresca el contexto', async () => {
@@ -305,5 +298,41 @@ describe('FamiliaPage · fechas y botón de invitar', () => {
     expect(boton).toHaveClass('boton-anadir');
     await userEvent.click(boton);
     expect(screen.getByRole('dialog', { name: 'Invitar integrante' })).toBeInTheDocument();
+  });
+});
+
+describe('FamiliaPage · gastos por integrante', () => {
+  const gasto = (id: string, registradoPor: string, integrante: string | null, monto: number) => ({
+    id, tipo: 'GASTO' as const, monto, monedaCodigo: 'MXN', fechaOperacion: '2026-11-10', descripcion: null, notas: null,
+    categoriaId: 'c', categoriaNombre: 'Ropa', cuentaId: 'k', cuentaNombre: 'Efectivo', registradoPor, integrante,
+    version: 1, creadoEn: '2026-11-10T00:00:00Z', actualizadoEn: '2026-11-10T00:00:00Z',
+  });
+
+  it('suma los gastos del mes por integrante, recorriendo todas las páginas', async () => {
+    const pagina1 = Array.from({ length: 100 }, (_, i) => gasto(`a${i}`, 'u-ana', 'Ana Pérez', 10));
+    mocks.listarMovimientos
+      .mockResolvedValueOnce({ items: pagina1, total: 101, pagina: 1, limite: 100 })
+      .mockResolvedValueOnce({ items: [gasto('b1', 'u-beto', 'Beto Ruiz', 500)], total: 101, pagina: 2, limite: 100 });
+    renderFamilia([espacioFamiliar], familia);
+    const lista = await screen.findByLabelText(/Gastos de .* por integrante/);
+    expect(lista).toHaveTextContent('Ana Pérez$1,000.00 · 67%');
+    expect(lista).toHaveTextContent('Beto Ruiz$500.00 · 33%');
+    expect(lista).toHaveTextContent('$1,500.00');
+    expect(screen.getByRole('img', { name: /Gastos por integrante: Ana Pérez 67%, Beto Ruiz 33%/ })).toBeInTheDocument();
+    expect(mocks.listarMovimientos).toHaveBeenCalledWith(expect.objectContaining({ espacioId: 'espacio-familia', tipo: 'GASTO', pagina: 2, limite: 100 }));
+  });
+
+  it('un EDITOR ve el aviso de que solo ve sus propios gastos', async () => {
+    renderFamilia([{ ...espacioFamiliar, rol: 'EDITOR' }], { ...familia, miRol: 'EDITOR' });
+    expect(await screen.findByText('Como integrante solo ves tus propios gastos.')).toBeInTheDocument();
+  });
+
+  it('sin gastos muestra el estado vacío y si falla permite reintentar', async () => {
+    mocks.listarMovimientos.mockRejectedValueOnce(new Error('Sin conexión'));
+    renderFamilia([espacioFamiliar], familia);
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Sin conexión');
+    await userEvent.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Aún no hay gastos por integrante para graficar')).toBeInTheDocument();
   });
 });

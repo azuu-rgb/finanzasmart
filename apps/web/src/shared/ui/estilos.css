@@ -634,3 +634,26 @@ svg .fecha { font-size: 13px; fill: var(--color-titulo); }
 .inicio__balance--negativo { color: var(--error); }
 .inicio__balance-texto { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; }
 .inicio__reintentar { display: flex; margin-top: .5rem; }
+
+/* Inicio: subtítulos del "Disponible este mes" */
+.encabezado-inicio small { display: block; }
+.encabezado-inicio small .fecha { color: inherit; font-size: inherit; }
+.inicio__disponible-presupuesto { margin-top: .35rem; }
+
+/* Familia: gastos por integrante */
+.familia__mes { max-width: 340px; margin-bottom: .75rem; }
+.familia__gastos { display: grid; gap: .35rem; margin: .75rem 0 0; }
+.familia__gastos > div { display: flex; justify-content: space-between; gap: .75rem; padding: .35rem 0; border-bottom: 1px solid var(--linea-suave); }
+.familia__gastos dt { min-width: 0; overflow-wrap: anywhere; }
+.familia__gastos dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.familia__gastos .familia__gastos-total { border-bottom: 0; }
+.familia__gastos-total dt .fecha { color: inherit; font-size: inherit; }
+.familia__reintentar { display: flex; margin-top: .5rem; }
+
+/* Inicio: "Tus metas" muestra todas; en escritorio ocupa la altura de la gráfica y se desplaza por dentro */
+.inicio__meta-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+.inicio__meta-nombre { color: var(--tinta); font-weight: 700; overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  .inicio__metas { display: flex; flex-direction: column; min-height: 0; contain: size; }
+  .inicio__metas-lista { flex: 1 1 auto; min-height: 0; margin: 0 -.25rem; padding: 0 .25rem; overflow-y: auto; overscroll-behavior: contain; }
+}

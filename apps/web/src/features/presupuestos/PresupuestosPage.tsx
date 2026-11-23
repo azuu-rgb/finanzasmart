@@ -291,7 +291,7 @@ export default function PresupuestosPage() {
                         <span className="presupuesto-color" aria-hidden="true" />
                         <div className="presupuesto__titulo">
                           <strong>{presupuesto.categoriaNombre}</strong>
-                          <EtiquetaEstado porcentaje={porcentaje} />
+                          <EtiquetaEstado porcentaje={porcentaje} umbral={presupuesto.umbralAlertaPct} />
                         </div>
                         {editandoId === presupuesto.id
                           ? <DialogoResponsivo abierto alCerrar={() => setEditandoId(null)} titulo={`Editar ${presupuesto.categoriaNombre}`}>
@@ -308,7 +308,7 @@ export default function PresupuestosPage() {
                               : null}
                           </div>}
                       </div>
-                      <BarraProgreso porcentaje={porcentaje} marca={80} etiqueta={`Consumo de ${presupuesto.categoriaNombre}`}
+                      <BarraProgreso porcentaje={porcentaje} marca={presupuesto.umbralAlertaPct} etiqueta={`Consumo de ${presupuesto.categoriaNombre}`}
                         estado={tono} className={`presupuesto__barra presupuesto__barra--${tono}`} />
                       <div className="presupuesto__pie">
                         <span>{porcentaje}% consumido</span>

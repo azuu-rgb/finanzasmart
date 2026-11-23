@@ -26,12 +26,11 @@ const resumen: ResumenFamiliar = {
   mes: '2026-11', monedaCodigo: 'MXN', nombre: 'Familia Rodríguez',
   saldo: 1200, ingresos: 2000, gastos: 800, aportes: 1000,
   presupuestos: [{ id: 'p1', categoriaId: 'c1', categoriaNombre: 'Alimentación', limite: 1000, gastado: 500, porcentajeConsumo: 50 }],
-  porIntegrante: [],
 };
 
 const resumenVacio: ResumenFamiliar = {
   mes: '2026-11', monedaCodigo: 'MXN', nombre: 'Familia Rodríguez',
-  saldo: 0, ingresos: 0, gastos: 0, aportes: 0, presupuestos: [], porIntegrante: [],
+  saldo: 0, ingresos: 0, gastos: 0, aportes: 0, presupuestos: [],
 };
 
 function montar() {

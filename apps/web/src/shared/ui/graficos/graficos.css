@@ -15,6 +15,8 @@
 .grafico-barra__marca { position: absolute; z-index: 2; top: -3px; height: 14px; border-left: 1px solid var(--muted); }
 .grafico-mensual, .grafico-linea, .grafico-apilado { margin: 0; }
 .grafico-mensual svg, .grafico-linea svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* La gráfica de barras ya reserva su margen para el eje: lo que no quepa se recorta en lugar de salirse del recuadro. */
+.grafico-mensual svg { overflow: hidden; }
 .grafico-eje { stroke: var(--linea-suave); stroke-width: 1; }
 .grafico-eje__texto { fill: var(--muted); font-size: 13px; }
 .grafico-mensual__mes-corto { display: none; }

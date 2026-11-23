@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Alerta } from '../../shared/ui/ui';
-import { BarraApilada, BarrasMensuales, Dona } from '../../shared/ui/graficos';
+import { BarrasMensuales, Dona } from '../../shared/ui/graficos';
 import { mesISO } from '../../shared/format/fechas';
 import { CategoriaReporte, obtenerReporteCategorias } from '../reportes/api';
 import { obtenerResumenMensual, ResumenMes } from '../reportes/resumenMensual';
-import { obtenerResumenFamiliar, ResumenFamiliar } from './api';
 
 function mensajeError(error: unknown) {
   return error instanceof Error ? error.message : 'Ocurrió un error inesperado';
@@ -16,9 +15,8 @@ function finDeMes(periodo: string): string {
   return `${periodo}-${String(ultimo).padStart(2, '0')}`;
 }
 
-/** Gráficas del espacio familiar: flujo mensual, gastos por integrante y por categoría (gastos e ingresos). */
-export function GraficasFamilia({ familiaId, espacioId }: { familiaId: string; espacioId: string }) {
-  const [resumen, setResumen] = useState<ResumenFamiliar | null>(null);
+/** Gráficas del espacio familiar: flujo mensual y distribución de gastos e ingresos por categoría. */
+export function GraficasFamilia({ espacioId }: { espacioId: string }) {
   const [serie, setSerie] = useState<ResumenMes[]>([]);
   const [gastos, setGastos] = useState<CategoriaReporte[]>([]);
   const [ingresos, setIngresos] = useState<CategoriaReporte[]>([]);
@@ -33,14 +31,12 @@ export function GraficasFamilia({ familiaId, espacioId }: { familiaId: string; e
     const desde = `${periodo}-01`;
     const hasta = finDeMes(periodo);
     Promise.all([
-      obtenerResumenFamiliar(familiaId),
       obtenerResumenMensual(espacioId, periodo),
       obtenerReporteCategorias({ espacioId, desde, hasta, tipo: 'GASTO' }),
       obtenerReporteCategorias({ espacioId, desde, hasta, tipo: 'INGRESO' }),
     ])
-      .then(([resumenFamiliar, serieMensual, reporteGastos, reporteIngresos]) => {
+      .then(([serieMensual, reporteGastos, reporteIngresos]) => {
         if (!vigente) return;
-        setResumen(resumenFamiliar);
         setSerie(serieMensual);
         setGastos(reporteGastos.categorias);
         setIngresos(reporteIngresos.categorias);
@@ -48,15 +44,12 @@ export function GraficasFamilia({ familiaId, espacioId }: { familiaId: string; e
       .catch((fallo: unknown) => { if (vigente) setError(mensajeError(fallo)); })
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
-  }, [familiaId, espacioId]);
+  }, [espacioId]);
 
   if (cargando) return <p className="cargando-lista" role="status">Cargando gráficas…</p>;
   if (error) return <Alerta descartable alCerrar={() => setError(null)}>{error}</Alerta>;
 
   const hayMovimientos = serie.some((mes) => mes.ingresos > 0 || mes.gastos > 0);
-  const segmentosIntegrante = (resumen?.porIntegrante ?? []).map((integrante) => ({
-    nombre: integrante.nombre, valor: integrante.total,
-  }));
 
   return (
     <>
@@ -65,11 +58,6 @@ export function GraficasFamilia({ familiaId, espacioId }: { familiaId: string; e
         {hayMovimientos
           ? <BarrasMensuales meses={serie.map((mes) => ({ mes: mes.etiqueta, ingresos: mes.ingresos, gastos: mes.gastos }))} />
           : <p className="grafico-vacio">Aún no hay movimientos para graficar</p>}
-      </section>
-
-      <section className="panel" aria-labelledby="familia-por-integrante">
-        <h2 id="familia-por-integrante">Gastos por integrante</h2>
-        <BarraApilada segmentos={segmentosIntegrante} />
       </section>
 
       <section className="panel" aria-labelledby="familia-gastos-categoria">
