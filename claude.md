@@ -24,10 +24,10 @@ App de finanzas personales y familiares. Monorepo pnpm (pnpm 10.28.0; si no est�
 - Web: estilos en `shared/ui/estilos.css` y `shared/ui/graficos`; gráficos propios en SVG, sin librerías. Tokens: tinta `#12262a`, muted `#5b6b6e`, línea `#dfe5e5`, fondo `#f4f6f6`, dorado `#b98a3e` (solo rellenos) y `#8a5a12` (texto), éxito `#1f7a4d`, error `#b3261e`. Estado nunca solo por color; accesibilidad y mobile-first.
 - Antes de dar algo por hecho: typecheck, test y build de api y web, y `git diff --check`.
 
-## Historias (Azu = Persona 1)
-Hechas: P1-01 login, P1-02 perfil y contraseña, P1-03 presupuestos, P1-05 metas, P1-06 aportes, P1-07 invitar integrantes. Pendientes: P1-04 alertas (depende de P2-01), P1-08 resumen familiar (P2-01, P2-02), P1-09 movimientos familiares (P2-05).
-En curso: rediseño con gráficos y versión responsiva, y reportes por meta (página `/metas/reportes`).
-Miguel (Persona 2): P2-01 registrar gasto, P2-02 ingreso, P2-03/04 editar y eliminar movimientos, P2-05 historial, P2-06 reportes, P2-07/08 análisis.
+## Historias (Azu = Persona 1, Miguel = Persona 2)
+Persona 1 completa (P1-01…P1-09): login, perfil y contraseña, presupuestos, alertas, metas, aportes, familia e invitaciones, resumen familiar y movimientos familiares.
+Persona 2 completa (P2-01…P2-08): registrar gasto/ingreso, editar/eliminar movimientos, historial, reportes, proyección y recomendaciones.
+Ver `docs/product/verificacion-historias.md` para el estado detallado.
 
 ## Despliegue (gratis, sin Kubernetes por ahora)
 - Render (plan free, un solo servicio Docker: `Dockerfile.render` + `render.yaml`) sirve la web y la API bajo `/api` con `SERVE_WEB=1`; Postgres en Neon (conexión directa, `sslmode=require`); correos por la API HTTPS de Brevo (`MAIL_DRIVER=brevo`).

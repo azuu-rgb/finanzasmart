@@ -57,12 +57,54 @@ Todos los miembros activos del espacio pueden consultar sus metas. En espacios f
 
 Para registrar un aporte, `POST /metas/:id/aportes` recibe `{ "monto": 2500, "fechaAporte": "2026-11-16", "nota": "Ahorro" }`; `fechaAporte` y `nota` son opcionales, y la fecha por defecto corresponde al día actual en `America/Mexico_City`. El aporte no crea ni enlaza un movimiento. `GET /metas/:id` incluye los aportes no anulados y el progreso actualizado. En ambos endpoints se aplican los permisos de lectura y gestión del espacio.
 
+## Módulo `movimientos` (HU P2-01…P2-05)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /movimientos?espacioId=<uuid>&categoria=&tipo=&cuenta=&desde=&hasta=&pagina=&limite=` | Historial paginado con filtros por categoría, tipo (GASTO/INGRESO), cuenta y rango de fechas |
+| `POST /movimientos` | Registra un gasto o ingreso; al registrar un GASTO evalúa los presupuestos del mes y dispara alertas |
+| `PATCH /movimientos/:id` | Actualiza con control de versión (`version`); si cambió, responde 409 `CONFLICTO_VERSION` |
+| `DELETE /movimientos/:id` | Baja lógica (`eliminado_en`/`eliminado_por`); la auditoría queda registrada |
+
+Visibilidad y permisos por rol: ADMIN puede todo; EDITOR crea y edita/elimina solo los propios (`MOVIMIENTO_CREAR`, `MOVIMIENTO_EDITAR_PROPIO`); LECTOR solo consulta (`MOVIMIENTO_VER_TODOS`). El dueño administra su espacio personal. Toda escritura corre en una transacción con `set_config('app.usuario_id', …)` para la auditoría.
+
+## Módulo `cuentas`
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /cuentas?espacioId=<uuid>` | Lista las cuentas activas del espacio accesible con su saldo actual (vista `v_saldo_cuenta`) |
+
+## Módulo `reportes` (HU P2-06)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /reportes/categorias?espacioId=<uuid>&desde=&hasta=&tipo=` | Gastos (o ingresos) del periodo agrupados por categoría con total y porcentaje |
+| `POST /reportes/exportar` | Devuelve el CSV del reporte por categoría |
+
+## Módulo `analisis` (HU P2-07, P2-08)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /analisis/proyeccion?espacioId=<uuid>&meses=` | Proyección de gastos futuros a partir del historial |
+| `GET /analisis/recomendaciones?espacioId=<uuid>` | Recomendaciones generadas para el espacio (ahorro, reducción de gasto, hábito, proyección, meta) |
+| `PATCH /analisis/recomendaciones/:id/descartar` | Descarta una recomendación para que no vuelva a mostrarse |
+
+## Módulo `notificaciones` (HU P1-04)
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /notificaciones` | Lista las notificaciones del usuario con el contador `noLeidas` |
+| `PATCH /notificaciones/:id/leida` | Marca una notificación propia como leída (idempotente; 404 si no pertenece al usuario) |
+
+Las alertas de presupuesto se generan al registrar un GASTO: se evalúan los presupuestos activos del mes y se crean `alerta_presupuesto` (nivel `UMBRAL` o `EXCEDIDO`) y una `notificacion` para cada integrante del espacio, todo dentro de la transacción del movimiento. El campo `umbral_alerta_pct` de cada presupuesto define cuándo disparar `UMBRAL`.
+
 ## Módulo `familias` (HU P1-07)
 
 | Endpoint | Descripción |
 |---|---|
 | `POST /familias` | Crea una familia, agrega al usuario como ADMIN y crea su espacio financiero familiar |
 | `GET /familias/:id` | Consulta familia y miembros activos; solo los roles con `FAMILIA_INVITAR` ven invitaciones pendientes |
+| `GET /familias/:id/resumen` | Resumen consolidado del mes: saldo, ingresos, gastos, presupuestos y aportes a metas de todos los integrantes |
 | `POST /familias/:id/invitaciones` | Envía una invitación a un correo con rol EDITOR o LECTOR (10 solicitudes por minuto) |
 | `POST /familias/:id/invitaciones/:invitacionId/cancelar` | Cancela una invitación pendiente |
 | `GET /invitaciones/:token` | Consulta públicamente la familia, rol, estado, vencimiento y correo enmascarado (20 solicitudes por minuto) |
