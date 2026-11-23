@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../features/auth/AuthContext';
+import { Campana } from '../../../features/notificaciones/Campana';
 import { Logo } from '../ui';
 import { formatearMes, SIN_FECHA } from '../../format/fechas';
 import { useMediaQuery } from '../useMediaQuery';
@@ -322,7 +323,10 @@ export function EncabezadoOscuro({ titulo, detalle, regreso, acciones, children,
   return (
     <header className={`encabezado-oscuro ${className}`.trim()}>
       {regreso ? <Link className="encabezado-oscuro__regreso" to={regreso} aria-label="Volver">←</Link> : null}
-      {acciones ? <div className="encabezado-oscuro__acciones">{acciones}</div> : null}
+      <div className="encabezado-oscuro__acciones">
+        <Campana />
+        {acciones}
+      </div>
       <h1>{titulo}</h1>
       {detalle ? <p>{detalle}</p> : null}
       {children ? <div className="encabezado-oscuro__contenido">{children}</div> : null}

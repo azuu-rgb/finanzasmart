@@ -19,6 +19,15 @@ export interface InvitacionRow {
   expira_en: Date;
 }
 
+export interface PresupuestoResumenRow {
+  id: string;
+  categoria_id: string;
+  categoria_nombre: string;
+  limite: string | number;
+  gastado: string | number;
+  porcentaje_consumo: string | number;
+}
+
 @Injectable()
 export class FamiliasRepository {
   constructor(private readonly db: DatabaseService) {}
@@ -180,5 +189,84 @@ export class FamiliasRepository {
          SET rol_codigo = EXCLUDED.rol_codigo, estado = 'ACTIVO', removido_en = NULL, unido_en = now()`,
       [familiaId, usuarioId, rol],
     );
+  }
+
+  async familiaDelMiembro(usuarioId: string, db: Pick<Db, 'query'> = this.db.pool): Promise<string | undefined> {
+    const r = await db.query(
+      `SELECT m.familia_id
+         FROM miembro_familia m
+         JOIN familia f ON f.id = m.familia_id AND f.eliminada_en IS NULL
+        WHERE m.usuario_id = $1 AND m.estado = 'ACTIVO'
+        LIMIT 1`,
+      [usuarioId],
+    );
+    return r.rows[0]?.familia_id as string | undefined;
+  }
+
+  async incrementarUsosCodigo(db: Pick<Db, 'query'>, familiaId: string): Promise<void> {
+    await db.query(
+      `UPDATE familia SET codigo_union_usos = codigo_union_usos + 1 WHERE id = $1`,
+      [familiaId],
+    );
+  }
+
+  async espacioFamiliar(familiaId: string): Promise<{ id: string; monedaCodigo: string } | undefined> {
+    const r = await this.db.pool.query(
+      `SELECT id, moneda_codigo FROM espacio_financiero WHERE familia_id = $1 AND tipo = 'FAMILIAR'`,
+      [familiaId],
+    );
+    const row = r.rows[0];
+    return row && { id: row.id, monedaCodigo: row.moneda_codigo };
+  }
+
+  async resumenFamilia(espacioId: string, periodoInicio: string): Promise<{
+    saldo: number;
+    ingresos: number;
+    gastos: number;
+    aportes: number;
+    presupuestos: PresupuestoResumenRow[];
+  }> {
+    const [saldoR, flujoR, presupuestosR, aportesR] = await Promise.all([
+      this.db.pool.query(
+        `SELECT COALESCE(SUM(saldo_actual), 0) AS saldo FROM v_saldo_cuenta WHERE espacio_id = $1`,
+        [espacioId],
+      ),
+      this.db.pool.query(
+        `SELECT
+           COALESCE(SUM(CASE WHEN tipo = 'INGRESO' THEN monto ELSE 0 END), 0) AS ingresos,
+           COALESCE(SUM(CASE WHEN tipo = 'GASTO' THEN monto ELSE 0 END), 0) AS gastos
+         FROM movimiento
+        WHERE espacio_id = $1 AND eliminado_en IS NULL
+          AND tipo IN ('INGRESO', 'GASTO')
+          AND fecha_operacion >= $2::date
+          AND fecha_operacion < ($2::date + INTERVAL '1 month')`,
+        [espacioId, periodoInicio],
+      ),
+      this.db.pool.query(
+        `SELECT v.presupuesto_id AS id, v.categoria_id, c.nombre AS categoria_nombre,
+                v.limite, v.gastado, v.porcentaje_consumo
+           FROM v_consumo_presupuesto v
+           JOIN categoria c ON c.id = v.categoria_id
+          WHERE v.espacio_id = $1 AND v.periodo_inicio = $2::date
+          ORDER BY v.porcentaje_consumo DESC`,
+        [espacioId, periodoInicio],
+      ),
+      this.db.pool.query(
+        `SELECT COALESCE(SUM(a.monto), 0) AS aportes
+           FROM aporte_meta a
+           JOIN meta_ahorro g ON g.id = a.meta_id
+          WHERE g.espacio_id = $1 AND g.eliminada_en IS NULL AND a.anulado_en IS NULL
+            AND a.fecha_aporte >= $2::date
+            AND a.fecha_aporte < ($2::date + INTERVAL '1 month')`,
+        [espacioId, periodoInicio],
+      ),
+    ]);
+    return {
+      saldo: Number(saldoR.rows[0].saldo),
+      ingresos: Number(flujoR.rows[0].ingresos),
+      gastos: Number(flujoR.rows[0].gastos),
+      aportes: Number(aportesR.rows[0].aportes),
+      presupuestos: presupuestosR.rows,
+    };
   }
 }

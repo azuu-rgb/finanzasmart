@@ -14,10 +14,12 @@ const MetaDetallePage = lazy(() => import('../features/metas/MetaDetallePage'));
 const MetasReportesPage = lazy(() => import('../features/metas/MetasReportesPage'));
 const MetasAportesPage = lazy(() => import('../features/metas/MetasAportesPage'));
 const FamiliaPage = lazy(() => import('../features/familia/FamiliaPage'));
+const ResumenFamiliarPage = lazy(() => import('../features/familia/ResumenFamiliarPage'));
 const InvitacionPage = lazy(() => import('../features/familia/InvitacionPage'));
 const MovimientosPage = lazy(() => import('../features/movimientos/MovimientosPage'));
 const ReportesPage = lazy(() => import('../features/reportes/ReportesPage'));
 const AnalisisPage = lazy(() => import('../features/analisis/AnalisisPage'));
+const NotificacionesPage = lazy(() => import('../features/notificaciones/NotificacionesPage'));
 
 export default function App() {
   return (
@@ -38,11 +40,13 @@ export default function App() {
             <Route path="/movimientos" element={<MovimientosPage />} />
             <Route path="/reportes" element={<ReportesPage />} />
             <Route path="/analisis" element={<AnalisisPage />} />
+            <Route path="/notificaciones" element={<NotificacionesPage />} />
             <Route path="/metas" element={<MetasPage />} />
             <Route path="/metas/reportes" element={<MetasReportesPage />} />
             <Route path="/metas/aportes" element={<MetasAportesPage />} />
             <Route path="/metas/:id" element={<MetaDetallePage />} />
             <Route path="/familia" element={<FamiliaPage />} />
+            <Route path="/familia/:id/resumen" element={<ResumenFamiliarPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/inicio" replace />} />
         </Routes>

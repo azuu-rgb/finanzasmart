@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   cancelarInvitacion: vi.fn(),
   verInvitacion: vi.fn(),
   aceptarInvitacion: vi.fn(),
+  unirseFamilia: vi.fn(),
   refrescarContexto: vi.fn(),
   useAuth: vi.fn(),
   listarMovimientos: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../../src/features/familia/api', () => ({
   cancelarInvitacion: mocks.cancelarInvitacion,
   verInvitacion: mocks.verInvitacion,
   aceptarInvitacion: mocks.aceptarInvitacion,
+  unirseFamilia: mocks.unirseFamilia,
 }));
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
 vi.mock('../../src/features/movimientos/api', () => ({ listarMovimientos: mocks.listarMovimientos }));
@@ -82,6 +84,7 @@ beforeEach(() => {
   mocks.cancelarInvitacion.mockResolvedValue(undefined);
   mocks.verInvitacion.mockResolvedValue(invitacion);
   mocks.aceptarInvitacion.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
+  mocks.unirseFamilia.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
   mocks.refrescarContexto.mockResolvedValue(undefined);
   mocks.listarMovimientos.mockResolvedValue({ items: [], total: 0, pagina: 1, limite: 100 });
 });
@@ -134,6 +137,34 @@ describe('FamiliaPage', () => {
     renderFamilia([{ ...espacioFamiliar, rol: 'EDITOR' }], { ...familia, miRol: 'EDITOR' });
     expect(await screen.findByText('Solo el administrador de la familia puede invitar integrantes')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Invitar' })).not.toBeInTheDocument();
+  });
+
+  it('enlaza al resumen del hogar y a los movimientos de la familia', async () => {
+    renderFamilia([espacioFamiliar], familia);
+    await screen.findByRole('heading', { name: 'Familia Rodríguez' });
+    expect(screen.getByRole('link', { name: 'Resumen del hogar' }))
+      .toHaveAttribute('href', '/familia/familia-id/resumen');
+    expect(screen.getByRole('link', { name: 'Movimientos de la familia' }))
+      .toHaveAttribute('href', '/movimientos?espacioId=espacio-familia');
+  });
+
+  it('se une a una familia con un código y refresca el contexto', async () => {
+    renderFamilia();
+    await userEvent.type(screen.getByLabelText('Código de familia'), 'FAM-ABCD-EFGH');
+    await userEvent.click(screen.getByRole('button', { name: 'Unirme' }));
+
+    expect(await screen.findByRole('heading', { name: 'Familia Rodríguez' })).toBeInTheDocument();
+    expect(mocks.unirseFamilia).toHaveBeenCalledWith('FAM-ABCD-EFGH');
+    expect(mocks.refrescarContexto).toHaveBeenCalled();
+  });
+
+  it('valida el formato del código antes de unirse', async () => {
+    renderFamilia();
+    await userEvent.type(screen.getByLabelText('Código de familia'), 'abc');
+    await userEvent.click(screen.getByRole('button', { name: 'Unirme' }));
+
+    expect(await screen.findByText('El código debe tener el formato FAM-XXXX-XXXX')).toBeInTheDocument();
+    expect(mocks.unirseFamilia).not.toHaveBeenCalled();
   });
 });
 

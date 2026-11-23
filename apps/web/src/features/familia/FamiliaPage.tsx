@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
@@ -12,8 +12,8 @@ import { Fecha } from '../../shared/ui/Fecha';
 import { EncabezadoOscuro, NavegacionInferior } from '../../shared/ui/graficos';
 import { GastosPorIntegrante } from './GastosPorIntegrante';
 import { useAuth } from '../auth/AuthContext';
-import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia } from './api';
-import { crearFamiliaSchema, CrearFamiliaFormulario, invitarSchema, InvitarFormulario } from './validacion';
+import { cancelarInvitacion, crearFamilia, Familia, invitar, obtenerFamilia, RolFamilia, unirseFamilia } from './api';
+import { crearFamiliaSchema, CrearFamiliaFormulario, invitarSchema, InvitarFormulario, unirseSchema, UnirseFormulario } from './validacion';
 
 function nombreRol(rol: RolFamilia) {
   return { ADMIN: 'Administrador', EDITOR: 'Integrante', LECTOR: 'Lector' }[rol];
@@ -52,6 +52,36 @@ function FormularioCrearFamilia({ alCrear }: { alCrear: (familia: { id: string; 
       <form noValidate onSubmit={enviar} aria-label="Crear familia">
         <Campo etiqueta="Nombre de la familia" maxLength={80} error={errors.nombre?.message} {...register('nombre')} />
         <Boton type="submit" cargando={isSubmitting}>Crear familia</Boton>
+      </form>
+    </section>
+  );
+}
+
+function FormularioUnirse({ alUnirse }: { alUnirse: (respuesta: Awaited<ReturnType<typeof unirseFamilia>>) => Promise<void> }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<UnirseFormulario>({
+    resolver: zodResolver(unirseSchema),
+    defaultValues: { codigo: '' },
+  });
+
+  const enviar = handleSubmit(async ({ codigo }) => {
+    setAviso(null);
+    try {
+      await alUnirse(await unirseFamilia(codigo));
+    } catch (error) {
+      setAviso(mensajeError(error));
+    }
+  });
+
+  return (
+    <section className="panel familia__unirse" aria-labelledby="unirse-familia">
+      <h2 id="unirse-familia">Unirte a una familia</h2>
+      <p className="subtitulo">¿Ya te compartieron un código? Únete como integrante.</p>
+      {aviso ? <Alerta descartable alCerrar={() => setAviso(null)}>{aviso}</Alerta> : null}
+      <form noValidate onSubmit={enviar} aria-label="Unirse a una familia">
+        <Campo etiqueta="Código de familia" placeholder="FAM-XXXX-XXXX" maxLength={16} autoComplete="off"
+          error={errors.codigo?.message} {...register('codigo')} />
+        <Boton type="submit" cargando={isSubmitting}>Unirme</Boton>
       </form>
     </section>
   );
@@ -152,6 +182,13 @@ export default function FamiliaPage() {
     await cargarFamilia(nueva.id);
   };
 
+  const unirse = async (respuesta: { familiaId: string; familia: string; rol: RolFamilia }) => {
+    setAviso(null);
+    setFamiliaIdCreada(respuesta.familiaId);
+    await refrescarContexto();
+    await cargarFamilia(respuesta.familiaId);
+  };
+
   const invitarIntegrante = async (respuesta: Awaited<ReturnType<typeof invitar>>) => {
     if (familiaId) await cargarFamilia(familiaId);
     setMostrarInvitacion(false);
@@ -192,7 +229,10 @@ export default function FamiliaPage() {
   if (!familiaId) return (
     <div className="aplicacion-movil">
       <EncabezadoOscuro titulo="Familia" detalle="Comparte tus finanzas con quienes más quieres" />
-      <main id="contenido-principal" className="aplicacion-movil__contenido"><FormularioCrearFamilia alCrear={crear} /></main>
+      <main id="contenido-principal" className="aplicacion-movil__contenido">
+        <FormularioCrearFamilia alCrear={crear} />
+        <FormularioUnirse alUnirse={unirse} />
+      </main>
       <NavegacionInferior />
     </div>
   );
@@ -207,10 +247,20 @@ export default function FamiliaPage() {
         </div> : null}
       </EncabezadoOscuro>
       <main id="contenido-principal" className="aplicacion-movil__contenido familia">
-        {aviso ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
+        {aviso ? (
+          <Alerta tipo={aviso.tipo} descartable alCerrar={() => setAviso(null)}
+            autoCerrarMs={aviso.tipo === 'exito' ? 5000 : undefined}>{aviso.texto}</Alerta>
+        ) : null}
         {cargando ? <p className="cargando-lista" role="status">Cargando familia…</p> : null}
         {familia ? (
           <>
+            <section className="panel familia__accesos" aria-labelledby="accesos-familia">
+              <h2 id="accesos-familia">Actividad</h2>
+              <ul className="lista familia__accesos-lista">
+                <li><Link to={`/familia/${familia.id}/resumen`}>Resumen del hogar</Link></li>
+                {espacioFamilia ? <li><Link to={`/movimientos?espacioId=${espacioFamilia.id}`}>Movimientos de la familia</Link></li> : null}
+              </ul>
+            </section>
             <section className="panel" aria-labelledby="gastos-integrante">
               <h2 id="gastos-integrante">Gastos por integrante</h2>
               {espacioFamilia ? <GastosPorIntegrante espacioId={espacioFamilia.id} rol={espacioFamilia.rol} moneda={espacioFamilia.moneda} />
