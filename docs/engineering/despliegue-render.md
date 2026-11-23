@@ -55,7 +55,7 @@ El servicio usa `POST https://api.brevo.com/v3/smtp/email`, con un timeout HTTP.
 
 No escribas los secretos en `render.yaml` ni en archivos versionados. Render provee `PORT`; el servicio escucha en ese puerto. `COOKIE_SECURE`, `COOKIE_PATH`, `TRUST_PROXY`, `SERVE_WEB` y `MAIL_DRIVER` ya están definidos en el Blueprint.
 
-**Consejos con IA (Gemini, nivel gratuito):** solo se envían totales por mes, categoría, presupuesto y meta (sin nombres de personas, correos ni descripciones). En el nivel gratuito Google puede usar lo enviado para mejorar sus productos. Los consejos se guardan una vez por espacio y por día en `consejo_ia`; si Gemini falla o se agota la cuota, la API responde con consejos por reglas y no reintenta ese espacio durante 10 minutos.
+**Consejos con IA (Gemini, nivel gratuito):** solo se envían totales por mes, categoría, presupuesto y meta (sin nombres de personas, correos ni descripciones). En el nivel gratuito Google puede usar lo enviado para mejorar sus productos. Los consejos se guardan una vez por espacio y por día en `consejo_ia`; si el modelo está saturado (HTTP 503), con error interno (500) o sin cuota por minuto (429), la API reintenta una vez y luego prueba el modelo de respaldo `GEMINI_MODEL_RESPALDO` (por defecto `gemini-flash-lite-latest`). Si todo falla, responde con consejos por reglas y no reintenta ese espacio durante 5 minutos.
 
 Render construye el frontend y la API en etapas de build. La imagen final contiene únicamente la API compilada, las migraciones SQL, las dependencias de producción y `apps/web/dist`. El proceso corre como UID 1000 y usa `node --max-old-space-size=384`.
 

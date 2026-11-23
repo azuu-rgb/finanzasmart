@@ -6,8 +6,8 @@ import { consejosPorReglas } from '../domain/reglas';
 import { ConsejosRepository } from '../infrastructure/consejos.repository';
 import { GENERADOR_CONSEJOS, GeneradorConsejos } from '../infrastructure/gemini.cliente';
 
-/** Tras un fallo de Gemini (p. ej. límite del nivel gratuito) no se vuelve a intentar para ese espacio durante 10 min. */
-const ESPERA_TRAS_FALLO_MS = 10 * 60 * 1000;
+/** Tras un fallo de Gemini (ya con reintentos y modelo de respaldo) no se vuelve a intentar para ese espacio durante 5 min. */
+const ESPERA_TRAS_FALLO_MS = 5 * 60 * 1000;
 
 export type RespuestaConsejos =
   | { disponible: false; mensaje: string }
@@ -62,10 +62,10 @@ export class ConsejosService {
     }
 
     try {
-      const consejos = await this.ia.generar(datos);
-      await this.db.tx((db) => this.repo.guardarConsejos(db, { espacioId: espacio.id, usuarioId: dueno, fecha: hoy, modelo: this.ia.modelo, consejos }), usuarioId);
+      const { consejos, modelo } = await this.ia.generar(datos);
+      await this.db.tx((db) => this.repo.guardarConsejos(db, { espacioId: espacio.id, usuarioId: dueno, fecha: hoy, modelo, consejos }), usuarioId);
       this.fallas.delete(clave);
-      return { disponible: true, origen: 'IA', modelo: this.ia.modelo, generadoEn: new Date().toISOString(), consejos };
+      return { disponible: true, origen: 'IA', modelo, generadoEn: new Date().toISOString(), consejos };
     } catch (error) {
       this.fallas.set(clave, Date.now());
       this.log.warn(`No se pudieron generar consejos con IA: ${error instanceof Error ? error.message : String(error)}`);

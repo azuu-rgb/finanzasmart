@@ -18,6 +18,8 @@ export interface Env {
   /** Clave de la API de Gemini (Google AI Studio). Sin ella, los consejos se generan por reglas. */
   geminiApiKey?: string;
   geminiModel: string;
+  /** Modelo que se prueba si el principal está saturado (503) o falla; vacío lo desactiva. */
+  geminiModelRespaldo?: string;
 }
 
 /** Lee y valida la configuración desde variables de entorno (12-factor). */
@@ -68,5 +70,6 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): Env {
     mailFromName: src.MAIL_FROM_NAME || 'FinanzasSmart',
     geminiApiKey: src.GEMINI_API_KEY || undefined,
     geminiModel: src.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    geminiModelRespaldo: src.GEMINI_MODEL_RESPALDO === undefined ? 'gemini-flash-lite-latest' : src.GEMINI_MODEL_RESPALDO || undefined,
   };
 }

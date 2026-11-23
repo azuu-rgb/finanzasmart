@@ -10,10 +10,13 @@ class GeneradorFalso implements GeneradorConsejos {
   fallar = false;
   recibidos: DatosFinancieros[] = [];
   disponible() { return this.activo; }
-  async generar(datos: DatosFinancieros): Promise<Consejo[]> {
+  async generar(datos: DatosFinancieros): Promise<{ consejos: Consejo[]; modelo: string }> {
     this.recibidos.push(datos);
     if (this.fallar) throw new Error('Gemini respondió HTTP 429');
-    return [{ titulo: 'Cocina en casa', mensaje: 'Reduce comidas fuera.', categoria: 'Alimentación', ahorroMensualEstimado: 250 }];
+    return {
+      modelo: this.modelo,
+      consejos: [{ titulo: 'Cocina en casa', mensaje: 'Reduce comidas fuera.', categoria: 'Alimentación', ahorroMensualEstimado: 250 }],
+    };
   }
 }
 

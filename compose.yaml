@@ -51,6 +51,7 @@ services:
       # Consejos de ahorro con IA (opcional): define GEMINI_API_KEY en .env; sin ella se usan reglas.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_MODEL_RESPALDO: ${GEMINI_MODEL_RESPALDO:-gemini-flash-lite-latest}
       APP_VERSION: ${APP_VERSION:-local}
     ports:
       - "127.0.0.1:3000:3000"

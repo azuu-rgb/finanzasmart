@@ -1,7 +1,8 @@
 import { fechaHoyMexico } from '../../src/modules/consejos/application/consejos.service';
 import { DatosFinancieros, validarConsejos } from '../../src/modules/consejos/domain/consejos';
 import { consejosPorReglas } from '../../src/modules/consejos/domain/reglas';
-import { interpretarRespuestaGemini } from '../../src/modules/consejos/infrastructure/gemini.cliente';
+import { Env } from '../../src/config/env';
+import { GeminiCliente, interpretarRespuestaGemini } from '../../src/modules/consejos/infrastructure/gemini.cliente';
 
 const datos = (o: Partial<DatosFinancieros> = {}): DatosFinancieros => ({
   moneda: 'MXN',
@@ -90,5 +91,48 @@ describe('fechaHoyMexico', () => {
   it('usa la zona de la Ciudad de México', () => {
     expect(fechaHoyMexico(new Date('2026-11-21T03:00:00Z'))).toBe('2026-11-20');
     expect(fechaHoyMexico(new Date('2026-11-21T07:00:00Z'))).toBe('2026-11-21');
+  });
+});
+
+describe('GeminiCliente', () => {
+  const ok = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"consejos":[{"titulo":"T","mensaje":"M"}]}' }] } }] };
+  const respuesta = (status: number, cuerpo: unknown = {}) => ({ ok: status === 200, status, json: async () => cuerpo });
+  const cliente = (o: Partial<Env> = {}) => {
+    const c = new GeminiCliente({ geminiApiKey: 'clave', geminiModel: 'principal', geminiModelRespaldo: 'respaldo', ...o } as Env);
+    c.pausa = async () => undefined;
+    return c;
+  };
+  const modelosLlamados = (f: jest.SpyInstance) => f.mock.calls.map(([url]) => String(url).match(/models\/([^:]+):/)?.[1]);
+  let fetchSimulado: jest.SpyInstance;
+  beforeEach(() => { fetchSimulado = jest.spyOn(globalThis, 'fetch'); });
+  afterEach(() => fetchSimulado.mockRestore());
+
+  it('si el principal está saturado (503) reintenta y luego usa el modelo de respaldo', async () => {
+    fetchSimulado
+      .mockResolvedValueOnce(respuesta(503) as Response)
+      .mockResolvedValueOnce(respuesta(503) as Response)
+      .mockResolvedValueOnce(respuesta(200, ok) as Response);
+    const r = await cliente().generar(datos());
+    expect(r.modelo).toBe('respaldo');
+    expect(r.consejos).toHaveLength(1);
+    expect(modelosLlamados(fetchSimulado)).toEqual(['principal', 'principal', 'respaldo']);
+  });
+
+  it('se queda con el principal si el reintento funciona', async () => {
+    fetchSimulado.mockResolvedValueOnce(respuesta(503) as Response).mockResolvedValueOnce(respuesta(200, ok) as Response);
+    expect((await cliente().generar(datos())).modelo).toBe('principal');
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('no reintenta errores que no son temporales (clave inválida)', async () => {
+    fetchSimulado.mockResolvedValue(respuesta(401) as Response);
+    await expect(cliente().generar(datos())).rejects.toThrow('HTTP 401');
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin modelo de respaldo falla tras el reintento e informa el último error', async () => {
+    fetchSimulado.mockResolvedValue(respuesta(503) as Response);
+    await expect(cliente({ geminiModelRespaldo: undefined }).generar(datos())).rejects.toThrow('(principal) respondió HTTP 503');
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 });
