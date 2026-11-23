@@ -14,5 +14,12 @@ export const nombreFamiliaSchema = z.string().trim()
 export const crearFamiliaSchema = z.object({ nombre: nombreFamiliaSchema });
 export const invitarSchema = z.object({ correo: correoFamiliaSchema, rol: rolInvitacionSchema });
 
+export const codigoFamiliaSchema = z.string().trim()
+  .regex(/^FAM-[A-Z0-9]{4}-[A-Z0-9]{4}$/i, 'El código debe tener el formato FAM-XXXX-XXXX')
+  .transform((codigo) => codigo.toUpperCase());
+
+export const unirseSchema = z.object({ codigo: codigoFamiliaSchema });
+
 export type CrearFamiliaFormulario = z.infer<typeof crearFamiliaSchema>;
 export type InvitarFormulario = z.infer<typeof invitarSchema>;
+export type UnirseFormulario = z.infer<typeof unirseSchema>;

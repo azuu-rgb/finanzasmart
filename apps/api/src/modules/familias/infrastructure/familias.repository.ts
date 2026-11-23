@@ -191,6 +191,25 @@ export class FamiliasRepository {
     );
   }
 
+  async familiaDelMiembro(usuarioId: string, db: Pick<Db, 'query'> = this.db.pool): Promise<string | undefined> {
+    const r = await db.query(
+      `SELECT m.familia_id
+         FROM miembro_familia m
+         JOIN familia f ON f.id = m.familia_id AND f.eliminada_en IS NULL
+        WHERE m.usuario_id = $1 AND m.estado = 'ACTIVO'
+        LIMIT 1`,
+      [usuarioId],
+    );
+    return r.rows[0]?.familia_id as string | undefined;
+  }
+
+  async incrementarUsosCodigo(db: Pick<Db, 'query'>, familiaId: string): Promise<void> {
+    await db.query(
+      `UPDATE familia SET codigo_union_usos = codigo_union_usos + 1 WHERE id = $1`,
+      [familiaId],
+    );
+  }
+
   async espacioFamiliar(familiaId: string): Promise<{ id: string; monedaCodigo: string } | undefined> {
     const r = await this.db.pool.query(
       `SELECT id, moneda_codigo FROM espacio_financiero WHERE familia_id = $1 AND tipo = 'FAMILIAR'`,

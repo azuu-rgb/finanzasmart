@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   cancelarInvitacion: vi.fn(),
   verInvitacion: vi.fn(),
   aceptarInvitacion: vi.fn(),
+  unirseFamilia: vi.fn(),
   refrescarContexto: vi.fn(),
   useAuth: vi.fn(),
 }));
@@ -24,6 +25,7 @@ vi.mock('../../src/features/familia/api', () => ({
   cancelarInvitacion: mocks.cancelarInvitacion,
   verInvitacion: mocks.verInvitacion,
   aceptarInvitacion: mocks.aceptarInvitacion,
+  unirseFamilia: mocks.unirseFamilia,
 }));
 vi.mock('../../src/features/auth/AuthContext', () => ({ useAuth: mocks.useAuth }));
 
@@ -80,6 +82,7 @@ beforeEach(() => {
   mocks.cancelarInvitacion.mockResolvedValue(undefined);
   mocks.verInvitacion.mockResolvedValue(invitacion);
   mocks.aceptarInvitacion.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
+  mocks.unirseFamilia.mockResolvedValue({ familiaId: 'familia-id', familia: 'Familia Rodríguez', rol: 'EDITOR' });
   mocks.refrescarContexto.mockResolvedValue(undefined);
 });
 
@@ -140,6 +143,25 @@ describe('FamiliaPage', () => {
       .toHaveAttribute('href', '/familia/familia-id/resumen');
     expect(screen.getByRole('link', { name: 'Movimientos de la familia' }))
       .toHaveAttribute('href', '/movimientos?espacioId=espacio-familia');
+  });
+
+  it('se une a una familia con un código y refresca el contexto', async () => {
+    renderFamilia();
+    await userEvent.type(screen.getByLabelText('Código de familia'), 'FAM-ABCD-EFGH');
+    await userEvent.click(screen.getByRole('button', { name: 'Unirme' }));
+
+    expect(await screen.findByRole('heading', { name: 'Familia Rodríguez' })).toBeInTheDocument();
+    expect(mocks.unirseFamilia).toHaveBeenCalledWith('FAM-ABCD-EFGH');
+    expect(mocks.refrescarContexto).toHaveBeenCalled();
+  });
+
+  it('valida el formato del código antes de unirse', async () => {
+    renderFamilia();
+    await userEvent.type(screen.getByLabelText('Código de familia'), 'abc');
+    await userEvent.click(screen.getByRole('button', { name: 'Unirme' }));
+
+    expect(await screen.findByText('El código debe tener el formato FAM-XXXX-XXXX')).toBeInTheDocument();
+    expect(mocks.unirseFamilia).not.toHaveBeenCalled();
   });
 });
 
