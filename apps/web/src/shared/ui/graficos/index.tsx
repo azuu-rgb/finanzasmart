@@ -95,10 +95,29 @@ export interface MesBarras {
   gastos: number;
 }
 
+/** Redondea hacia arriba a 1, 2, 2.5, 5 o 10 × 10ⁿ para que las líneas del eje caigan en números redondos. */
+export function maximoRedondo(valor: number): number {
+  if (!(valor > 0)) return 1;
+  const potencia = 10 ** Math.floor(Math.log10(valor));
+  const paso = [1, 2, 2.5, 5, 10].find((factor) => factor * potencia >= valor) ?? 10;
+  return paso * potencia;
+}
+
+/** Etiqueta corta para el eje: 10000 → "10 mil", 1500000 → "1.5 M". Cabe dentro del margen izquierdo. */
+export function etiquetaMonto(valor: number): string {
+  // Formato propio (no notation: 'compact'): cada navegador abrevia distinto ("10 k" vs "10 mil").
+  const corto = (n: number) => new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 }).format(n);
+  const absoluto = Math.abs(valor);
+  if (absoluto >= 1_000_000) return `${corto(valor / 1_000_000)} M`;
+  if (absoluto >= 1_000) return `${corto(valor / 1_000)} mil`;
+  return corto(valor);
+}
+
 export function BarrasMensuales({ meses }: { meses: MesBarras[] }) {
   if (meses.length === 0) return <p className="grafico-vacio">Aún no hay movimientos para graficar</p>;
-  const maximo = Math.max(1, ...meses.flatMap((mes) => [mes.ingresos, mes.gastos]));
-  const x = (indice: number) => 44 + indice * 47;
+  const maximo = maximoRedondo(Math.max(...meses.flatMap((mes) => [mes.ingresos, mes.gastos])));
+  // Margen izquierdo de 58 unidades reservado para las etiquetas del eje: nada se dibuja fuera del recuadro.
+  const x = (indice: number) => 62 + indice * 46;
   const base = 136;
   const altura = 104;
   const resumido = meses.map((mes) => `${mes.mes}: ingresos ${mes.ingresos}, gastos ${mes.gastos}`).join('; ');
@@ -106,8 +125,8 @@ export function BarrasMensuales({ meses }: { meses: MesBarras[] }) {
     <figure className="grafico-mensual">
       <svg viewBox="0 0 340 170" role="img" aria-label={`Ingresos y gastos de ${meses.length} meses. ${resumido}`}>
         {[0, 0.5, 1].map((p) => <g key={p}>
-          <line x1="30" x2="330" y1={base - altura * p} y2={base - altura * p} className="grafico-eje" />
-          <text x="24" y={base - altura * p + 3} textAnchor="end" className="grafico-eje__texto">{Math.round(maximo * p)}</text>
+          <line x1="58" x2="334" y1={base - altura * p} y2={base - altura * p} className="grafico-eje" />
+          <text x="52" y={base - altura * p + 4} textAnchor="end" className="grafico-eje__texto">{etiquetaMonto(maximo * p)}</text>
         </g>)}
         {meses.map((mes, indice) => (
           <g key={`${mes.mes}-${indice}`}>
