@@ -24,6 +24,11 @@ const errorOtroCorreo = () => new ErrorNegocio(HttpStatus.FORBIDDEN, 'INVITACION
 const sha256 = (token: string) => createHash('sha256').update(token).digest('hex');
 const generarToken = () => randomBytes(32).toString('base64url');
 
+function mesActualISO(): string {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
+}
+
 function esInvitacionDuplicada(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error
     && error.code === '23505' && 'constraint' in error && error.constraint === 'ux_invitacion_pendiente';
@@ -137,6 +142,32 @@ export class FamiliasService {
       await this.verificarPermiso(usuarioId, familiaId, db);
       if (!await this.repo.cancelarInvitacion(db, familiaId, invitacionId)) throw errorNoVigente();
     }, usuarioId);
+  }
+
+  async resumen(usuarioId: string, familiaId: string) {
+    const familia = await this.repo.buscarFamilia(usuarioId, familiaId);
+    if (!familia) throw errorFamilia();
+    const espacio = await this.repo.espacioFamiliar(familiaId);
+    if (!espacio) throw errorFamilia();
+    const periodoInicio = `${mesActualISO()}-01`;
+    const datos = await this.repo.resumenFamilia(espacio.id, periodoInicio);
+    return {
+      mes: mesActualISO(),
+      monedaCodigo: espacio.monedaCodigo,
+      nombre: familia.nombre,
+      saldo: datos.saldo,
+      ingresos: datos.ingresos,
+      gastos: datos.gastos,
+      aportes: datos.aportes,
+      presupuestos: datos.presupuestos.map((presupuesto) => ({
+        id: presupuesto.id,
+        categoriaId: presupuesto.categoria_id,
+        categoriaNombre: presupuesto.categoria_nombre,
+        limite: Number(presupuesto.limite),
+        gastado: Number(presupuesto.gastado),
+        porcentajeConsumo: Number(presupuesto.porcentaje_consumo),
+      })),
+    };
   }
 
   async consultarInvitacion(token: string) {

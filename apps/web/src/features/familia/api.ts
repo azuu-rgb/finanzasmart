@@ -56,3 +56,25 @@ export const aceptarInvitacion = (token: string) =>
     `/invitaciones/${encodeURIComponent(token)}/aceptar`,
     { method: 'POST' },
   );
+
+export interface PresupuestoResumen {
+  id: string;
+  categoriaId: string;
+  categoriaNombre: string;
+  limite: number;
+  gastado: number;
+  porcentajeConsumo: number;
+}
+
+export interface ResumenFamiliar {
+  mes: string;
+  monedaCodigo: string;
+  nombre: string;
+  saldo: number;
+  ingresos: number;
+  gastos: number;
+  aportes: number;
+  presupuestos: PresupuestoResumen[];
+}
+
+export const obtenerResumenFamiliar = (id: string) => api<ResumenFamiliar>(`/familias/${id}/resumen`);

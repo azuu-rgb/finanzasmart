@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import { ApiError } from '../../shared/http/client';
 import { Alerta, Boton, Campo } from '../../shared/ui/ui';
 import { DialogoResponsivo } from '../../shared/ui/DialogoResponsivo';
@@ -210,6 +210,13 @@ export default function FamiliaPage() {
         {cargando ? <p className="cargando-lista" role="status">Cargando familia…</p> : null}
         {familia ? (
           <>
+            <section className="panel familia__accesos" aria-labelledby="accesos-familia">
+              <h2 id="accesos-familia">Actividad</h2>
+              <ul className="lista familia__accesos-lista">
+                <li><Link to={`/familia/${familia.id}/resumen`}>Resumen del hogar</Link></li>
+                {espacioFamilia ? <li><Link to={`/movimientos?espacioId=${espacioFamilia.id}`}>Movimientos de la familia</Link></li> : null}
+              </ul>
+            </section>
             <section className="panel" aria-labelledby="gastos-integrante">
               <h2 id="gastos-integrante">Gastos por integrante</h2>
               <BarraApilada segmentos={[]} />
